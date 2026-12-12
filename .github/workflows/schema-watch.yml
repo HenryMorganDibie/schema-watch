@@ -33,6 +33,12 @@ jobs:
       - name: Build
         run: npm run build --workspace packages/core && npm run build --workspace packages/agent
 
+      - name: Build MCP server
+        run: npm run build --workspace packages/mcp
+
+      - name: Test MCP handoff
+        run: npm test --workspace packages/mcp
+
       - name: Capture the live API contract
         id: capture
         run: node scripts/ci-capture.mjs contract.json
