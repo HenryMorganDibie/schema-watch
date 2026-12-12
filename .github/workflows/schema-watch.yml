@@ -1,10 +1,5 @@
-# Schema-Watch watching its own API.
-#
-# Captures the deployed API's contract and compares it against the baseline
-# committed in .schema-watch/baseline.json. If a change to this repository
-# alters the shape of a response, the check fails and comments on the PR.
-#
-# Needs no secrets: only unauthenticated endpoints are exercised.
+# Local-first checks for Schema-Watch.
+# No deployed API, Vercel project, database, or hosting credentials are required.
 
 name: schema-watch
 
@@ -14,12 +9,9 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
-  checks: write
-  security-events: write
 
 jobs:
-  contract-check:
+  build-and-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,10 +19,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - run: npm ci
 
-      - name: Build
+      - name: Build core and agent
         run: npm run build --workspace packages/core && npm run build --workspace packages/agent
 
       - name: Build MCP server
@@ -38,31 +31,3 @@ jobs:
 
       - name: Test MCP handoff
         run: npm test --workspace packages/mcp
-
-      - name: Capture the live API contract
-        id: capture
-        run: node scripts/ci-capture.mjs contract.json
-
-      - name: Check against the baseline
-        if: steps.capture.outputs.captured == 'true'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          node packages/agent/dist/cli.js check \
-            --contract contract.json \
-            --baseline .schema-watch/baseline.json \
-            --frontend-src packages/web/src \
-            --sarif schema-watch.sarif
-
-      - name: Upload SARIF
-        if: always() && steps.capture.outputs.captured == 'true'
-        uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: schema-watch.sarif
-
-      - name: Upload the captured contract
-        if: failure() && hashFiles('contract.json') != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: schema-watch-contract
-          path: contract.json
