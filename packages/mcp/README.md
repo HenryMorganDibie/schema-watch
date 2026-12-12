@@ -18,9 +18,9 @@ npm run build --workspace packages/mcp
 
 ## Register with an MCP client
 
-Point the client's MCP config at the built server, with `cwd` set to the
-project you want context from (the one containing `schema-watch.config.json`
-and `schema-watch.db`):
+Point the client's MCP config at the built server and set
+`SCHEMA_WATCH_CWD` to the project you want context from (the one containing
+`schema-watch.config.json` and `schema-watch.db`):
 
 ```json
 {
@@ -28,7 +28,7 @@ and `schema-watch.db`):
     "schema-watch": {
       "command": "node",
       "args": ["/absolute/path/to/schema-watch/packages/mcp/dist/index.js"],
-      "cwd": "/absolute/path/to/your-project"
+      "env": { "SCHEMA_WATCH_CWD": "/absolute/path/to/your-project" }
     }
   }
 }
