@@ -34,9 +34,11 @@ jobs:
         run: npm run build --workspace packages/core && npm run build --workspace packages/agent
 
       - name: Capture the live API contract
+        id: capture
         run: node scripts/ci-capture.mjs contract.json
 
       - name: Check against the baseline
+        if: steps.capture.outputs.captured == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -47,13 +49,13 @@ jobs:
             --sarif schema-watch.sarif
 
       - name: Upload SARIF
-        if: always()
+        if: always() && steps.capture.outputs.captured == 'true'
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: schema-watch.sarif
 
       - name: Upload the captured contract
-        if: failure()
+        if: failure() && hashFiles('contract.json') != ''
         uses: actions/upload-artifact@v4
         with:
           name: schema-watch-contract
