@@ -1,4 +1,4 @@
-// Runtime API endpoint. Edit this one line and redeploy to repoint the app at
-// a different backend - no rebuild needed. Empty means same-origin, which is
-// what local dev uses (Vite proxies /api to localhost:4000).
-window.__SCHEMA_WATCH_API__ = "https://schema-watch-server-sigma.vercel.app";
+// Runtime API endpoint. Empty uses the same origin, which is the default
+// for local development (Vite proxies /api to localhost:4000). When self-hosting
+// the static web app separately, set this to your own API URL.
+window.__SCHEMA_WATCH_API__ = "";

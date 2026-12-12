@@ -26,6 +26,12 @@ jobs:
       - name: Build core and agent
         run: npm run build --workspace packages/core && npm run build --workspace packages/agent
 
+      - name: Build server
+        run: npm run build:server
+
+      - name: Build web app
+        run: npm run build:web
+
       - name: Build MCP server
         run: npm run build --workspace packages/mcp
 
