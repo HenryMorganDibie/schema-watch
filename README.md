@@ -129,14 +129,12 @@ into `.github/workflows/` and it will:
 
 All using the built-in `GITHUB_TOKEN`. No secret to configure.
 
-## We run it on ourselves
+## Local-first CI
 
-This repository's own CI captures the contract of the deployed Schema-Watch
-API on every pull request and compares it against a committed baseline. The
-workflow is [`.github/workflows/schema-watch.yml`](./.github/workflows/schema-watch.yml),
-and [PR #1](https://github.com/HenryMorganDibie/schema-watch/pull/1) is a
-deliberate contract break kept open so you can see the failing check, the bot
-comment and the SARIF findings for yourself.
+This repository's CI builds the core, agent and MCP packages and runs the
+handoff tests on every pull request. It does not call a deployed API, require
+a hosting account, or depend on Vercel being available. For contract checks
+against your own API, use the CLI workflow above in your own repository.
 
 ## Open source vs Cloud
 
@@ -197,7 +195,7 @@ the exact changed line, and organization-wide policy enforcement.
 - ✅ CI contract checks
 - ✅ Accounts, email verification, password reset
 - ✅ Slack and Discord alerts with delivery tracking
-- ✅ Hosted Cloud app deployed and running
+- ✅ Cloud backend and web app can be run locally or self-hosted on provider-neutral infrastructure
 - 🚧 Public Cloud signup, pending a custom domain for production email
 - 🚧 Team collaboration features in progress
 - 🚧 Production payment integrations in progress
