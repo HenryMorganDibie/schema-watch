@@ -94,6 +94,23 @@ npx schema-watch context --out CONTEXT.md
 Or let an MCP-aware coding agent (Claude Code, Cursor) pull it live instead of
 reading a file: see [`packages/mcp`](./packages/mcp) for the local MCP server.
 
+### Switch between coding agents without losing the thread
+
+The local MCP server now includes a shared work handoff for Claude Code, Codex,
+Cursor and other MCP clients. Before switching, ask the current agent to call
+`save_work_handoff`. The next agent calls `get_work_handoff` before making
+changes. The checkpoint captures:
+
+- What the agent was doing and what is already complete
+- Work in progress, decisions and rejected approaches
+- Blockers and concrete next steps
+- Changed files, tests, branch and commit
+
+The handoff lives in `schema-watch.handoff.json` at the project root. Commit
+it alongside the code to carry context across machines. This is an explicit,
+Git-backed checkpoint, not automatic transcript sharing. See the
+[ MCP setup and handoff guide ](./packages/mcp/README.md).
+
 ## Use it in CI
 
 No account required. Commit a baseline contract, then compare against it:
