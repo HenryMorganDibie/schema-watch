@@ -20,6 +20,10 @@ Breaking API contract changes detected.
 
 Exit code `1`, so your build fails instead of your frontend.
 
+![The dashboard catching breaking API changes live](./docs/demo.gif)
+
+The demo above: a mock backend ships four changes and the dashboard flags them as they happen.
+
 ## Try it in 30 seconds
 
 Needs Node 22.5 or newer. No account, no signup, nothing to configure, and
