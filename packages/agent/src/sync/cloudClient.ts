@@ -11,6 +11,15 @@ interface PushSnapshotParams {
   affectedFiles: string[];
 }
 
+let warnedNoCloudUrl = false;
+function warnNoCloudUrlOnce(): void {
+  if (warnedNoCloudUrl) return;
+  warnedNoCloudUrl = true;
+  console.warn(
+    "[schema-watch] cloud sync is on but no Cloud server is set (sync.cloudUrl or SCHEMA_WATCH_CLOUD_URL); continuing locally",
+  );
+}
+
 /**
  * Fire-and-forget sync to the cloud backend (Pro/Team). Never awaited by the
  * capture path and never throws into it - a flaky network shouldn't affect
@@ -18,6 +27,10 @@ interface PushSnapshotParams {
  */
 export function pushCloudSnapshot(config: AgentConfig, params: PushSnapshotParams): void {
   if (!config.sync.apiKey || !config.sync.projectId) return;
+  if (!config.sync.cloudUrl) {
+    warnNoCloudUrlOnce();
+    return;
+  }
 
   fetch(`${config.sync.cloudUrl}/api/projects/${config.sync.projectId}/snapshots`, {
     method: "POST",

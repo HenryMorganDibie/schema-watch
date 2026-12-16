@@ -80,7 +80,7 @@ export function ProjectDetailPage() {
         <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginBottom: 10 }}>
           Paste this into your README. It turns red the moment a contract breaks.
         </div>
-        <div className="code-block">{`![API contract](${API_BASE || "https://api.schema-watch.dev"}/api/badge/${projectId}.svg)`}</div>
+        <div className="code-block">{`![API contract](${API_BASE || "https://YOUR-CLOUD-URL"}/api/badge/${projectId}.svg)`}</div>
       </div>
     </div>
   );
@@ -101,7 +101,7 @@ function ConnectInstructions({ projectId }: { projectId: string }) {
   "enabled": true,
   "projectId": "${projectId}",
   "apiKey": "sw_live_...",
-  "cloudUrl": "${API_BASE || "https://api.schema-watch.dev"}"
+  "cloudUrl": "${API_BASE || "https://YOUR-CLOUD-URL"}"
 }
 
 npx schema-watch start`}

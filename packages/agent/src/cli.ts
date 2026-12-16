@@ -295,9 +295,19 @@ async function runCheck(args: string[]): Promise<void> {
     process.exit(2);
   }
 
+  const cloudUrl = flagValue(args, "--cloud-url") ?? config?.sync.cloudUrl;
+  if (!baselineFile && !cloudUrl) {
+    console.error(
+      "schema-watch check with --project needs a Cloud server address: pass --cloud-url <url>,\n" +
+        "set sync.cloudUrl in schema-watch.config.json, or set SCHEMA_WATCH_CLOUD_URL.\n" +
+        "There is no public hosted Cloud yet. Use --baseline <file> for a local comparison.",
+    );
+    process.exit(2);
+  }
+
   const result = baselineFile
     ? compareContracts(readContractFile(baselineFile), entries, buildAffectedFinder(args, config))
-    : await checkAgainstCloud(entries, projectId!, apiKey!, flagValue(args, "--cloud-url") ?? config?.sync.cloudUrl);
+    : await checkAgainstCloud(entries, projectId!, apiKey!, cloudUrl!);
 
   console.log(renderConsoleReport(result));
 
@@ -343,7 +353,7 @@ async function checkAgainstCloud(
   entries: ContractEntry[],
   projectId: string,
   apiKey: string,
-  cloudUrl = "https://api.schema-watch.dev",
+  cloudUrl: string,
 ): Promise<ComparisonResult> {
   let response: Response;
   try {

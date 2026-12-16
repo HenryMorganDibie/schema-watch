@@ -65,7 +65,9 @@ export function loadConfig(arg?: string | { optional?: boolean; cwd?: string }):
       enabled: fileConfig.sync?.enabled ?? Boolean(process.env.SCHEMA_WATCH_SYNC_API_KEY),
       apiKey: fileConfig.sync?.apiKey ?? process.env.SCHEMA_WATCH_SYNC_API_KEY,
       projectId: fileConfig.sync?.projectId ?? process.env.SCHEMA_WATCH_SYNC_PROJECT_ID,
-      cloudUrl: fileConfig.sync?.cloudUrl ?? process.env.SCHEMA_WATCH_CLOUD_URL ?? "https://api.schema-watch.dev",
+      // No default: there is no public hosted Cloud yet, so sync and the cloud gate
+      // need a server the user runs and names here.
+      cloudUrl: fileConfig.sync?.cloudUrl ?? process.env.SCHEMA_WATCH_CLOUD_URL,
     },
   };
 }
