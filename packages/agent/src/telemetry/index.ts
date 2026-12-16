@@ -23,7 +23,19 @@ import path from "node:path";
  * machine, and telemetry must not be the exception to that.
  */
 
-const ENDPOINT = process.env.SCHEMA_WATCH_TELEMETRY_URL ?? "https://schema-watch-server-sigma.vercel.app";
+/**
+ * There is deliberately no default endpoint. Telemetry is sent only when
+ * SCHEMA_WATCH_TELEMETRY_URL names a server that someone actually runs, so a
+ * build never reports to an address that has been retired or that nobody
+ * controls. With no endpoint configured, enabling telemetry sends nothing.
+ */
+function endpoint(): string {
+  return (process.env.SCHEMA_WATCH_TELEMETRY_URL ?? "").trim().replace(/\/+$/, "");
+}
+
+export function telemetryEndpointConfigured(): boolean {
+  return endpoint() !== "";
+}
 const TIMEOUT_MS = 3000;
 
 export type TelemetryEvent = "cli_init" | "cli_start" | "cli_check" | "cli_export" | "cli_context";
@@ -155,9 +167,11 @@ export function telemetryStatus(): {
  * telemetry: someone may want one without the other.
  */
 export async function linkInstallation(apiKey: string): Promise<{ ok: true; teamId: string } | { ok: false; reason: string }> {
+  const base = endpoint();
+  if (!base) return { ok: false, reason: "no telemetry endpoint is configured (set SCHEMA_WATCH_TELEMETRY_URL)" };
   const { installId } = readTelemetryConfig();
   try {
-    const res = await fetch(`${ENDPOINT}/api/telemetry/link`, {
+    const res = await fetch(`${base}/api/telemetry/link`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": apiKey },
       body: JSON.stringify({ installId, platform: process.platform, environment: environment() }),
@@ -179,12 +193,14 @@ export async function linkInstallation(apiKey: string): Promise<{ ok: true; team
  */
 export function record(event: TelemetryEvent, version: string): void {
   if (suppressedBecause() !== null) return;
+  const base = endpoint();
+  if (!base) return;
 
   const { installId } = readTelemetryConfig();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
-  void fetch(`${ENDPOINT}/api/telemetry/cli`, {
+  void fetch(`${base}/api/telemetry/cli`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     signal: controller.signal,

@@ -15,7 +15,7 @@ import { startApiServer } from "./api/server.js";
 import { buildContextBrief } from "./context/brief.js";
 import { renderContextBriefMarkdown } from "./context/markdown.js";
 import { writeContextFile, upsertFencedBlock } from "./context/write.js";
-import { firstRunNotice, hasDecided, linkInstallation, record, setTelemetryEnabled, telemetryStatus } from "./telemetry/index.js";
+import { firstRunNotice, hasDecided, linkInstallation, record, setTelemetryEnabled, telemetryEndpointConfigured, telemetryStatus } from "./telemetry/index.js";
 
 const CONTEXT_START_MARKER = "<!-- schema-watch-context:start -->";
 const CONTEXT_END_MARKER = "<!-- schema-watch-context:end -->";
@@ -71,6 +71,9 @@ async function runTelemetry(args: string[]): Promise<void> {
     setTelemetryEnabled(true);
     console.log("Telemetry enabled. Thank you: this is the only way I can tell the tool is being used by a person.");
     console.log("Turn it off any time with `schema-watch telemetry disable`.");
+    if (!telemetryEndpointConfigured()) {
+      console.log("Note: no telemetry server is configured (SCHEMA_WATCH_TELEMETRY_URL), so nothing is sent yet.");
+    }
     return;
   }
   if (action === "disable") {
@@ -100,6 +103,9 @@ async function runTelemetry(args: string[]): Promise<void> {
   console.log(`Telemetry: ${status.enabled ? "enabled" : "disabled"}`);
   if (status.suppressedBecause && status.enabled) {
     console.log(`Currently not sending: ${status.suppressedBecause}.`);
+  }
+  if (!telemetryEndpointConfigured()) {
+    console.log("No telemetry server is configured (SCHEMA_WATCH_TELEMETRY_URL is unset), so nothing is sent.");
   }
   console.log("");
   console.log("When enabled, a command sends exactly this and nothing else:");

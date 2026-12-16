@@ -65,3 +65,36 @@ test("a CI runner stays silent even if a local config says enabled", () => {
     assert.equal(telemetryStatus().suppressedBecause, "in CI without SCHEMA_WATCH_TELEMETRY=1");
   });
 });
+
+test("no endpoint configured: enabling telemetry still sends nothing", async () => {
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return new Response("{}");
+  }) as typeof fetch;
+  const saved = { CI: process.env.CI, T: process.env.SCHEMA_WATCH_TELEMETRY, U: process.env.SCHEMA_WATCH_TELEMETRY_URL, D: process.env.DO_NOT_TRACK };
+  try {
+    delete process.env.DO_NOT_TRACK;
+    delete process.env.SCHEMA_WATCH_TELEMETRY_URL;
+    process.env.SCHEMA_WATCH_TELEMETRY = "1";
+    const { record, telemetryEndpointConfigured, linkInstallation } = await import("./index.js");
+    assert.equal(telemetryEndpointConfigured(), false);
+    record("cli_check", "0.0.0");
+    const linked = await linkInstallation("key");
+    assert.equal(linked.ok, false);
+    assert.equal(calls, 0);
+
+    process.env.SCHEMA_WATCH_TELEMETRY_URL = "https://telemetry.example.test/";
+    assert.equal(telemetryEndpointConfigured(), true);
+    record("cli_check", "0.0.0");
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const [k, v] of [["CI", saved.CI], ["SCHEMA_WATCH_TELEMETRY", saved.T], ["SCHEMA_WATCH_TELEMETRY_URL", saved.U], ["DO_NOT_TRACK", saved.D]] as const) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});
