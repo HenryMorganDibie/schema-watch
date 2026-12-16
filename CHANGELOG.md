@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (next: 0.2.0)
+## 0.2.0 (2026-12-16)
 
 ### Fixed
 - `start` crashed with a NaN port when the config file set no ports and the
