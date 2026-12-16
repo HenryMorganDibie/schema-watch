@@ -1,7 +1,7 @@
 # Schema-Watch
 
 [![npm](https://img.shields.io/npm/v/schema-watch)](https://www.npmjs.com/package/schema-watch)
-[![schema-watch](https://github.com/HenryMorganDibie/schema-watch/actions/workflows/schema-watch.yml/badge.svg)](https://github.com/HenryMorganDibie/schema-watch/actions/workflows/schema-watch.yml)
+[![CI](https://github.com/HenryMorganDibie/schema-watch/actions/workflows/schema-watch.yml/badge.svg)](https://github.com/HenryMorganDibie/schema-watch/actions/workflows/schema-watch.yml)
 [![core license](https://img.shields.io/badge/core-Apache--2.0-blue)](#licensing)
 
 **Catch breaking API changes before they reach your users.**
