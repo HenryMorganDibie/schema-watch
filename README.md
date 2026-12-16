@@ -81,7 +81,44 @@ That last row in the table above is the point: values jitter on every request
 in the demo and nothing fires. A tool that cries wolf on every changed
 timestamp is worse than no tool.
 
-## Give an AI chat the same context
+## How it compares
+
+Different tools answer different questions. As we understand them:
+
+| | Needs an OpenAPI spec | Learns from live traffic | Names affected frontend files | Cost |
+| --- | --- | --- | --- | --- |
+| **Schema-Watch** | No | Yes | Yes | Free, local |
+| [oasdiff](https://github.com/tufin/oasdiff) | Yes, two versions | No | No | Free |
+| [Pact](https://pact.io) | No, but consumer tests | No | Through consumer tests | Free, with setup cost |
+| Postman Insights | No | Yes | No | Hosted platform |
+
+Use oasdiff when you already maintain a specification and want to compare two
+versions of it. Use Pact when you want consumer teams to own contract tests.
+Use Schema-Watch when there is no specification, the API belongs to someone
+else or is poorly documented, and you want to know which of your frontend
+files a change will break.
+
+## Use it in CI
+
+No account required. Commit a baseline contract, then compare against it:
+
+```bash
+npx schema-watch export --out contract.json
+npx schema-watch check   --contract contract.json   --baseline .schema-watch/baseline.json   --frontend-src src   --sarif schema-watch.sarif     # exits 1 on a breaking change
+```
+
+Copy [`examples/github-action/schema-watch.yml`](./examples/github-action/schema-watch.yml)
+into `.github/workflows/` and it will:
+
+- **comment on the PR** with a diff of what changed and which files reference it
+- **publish a check run** you can require in branch protection to block merges
+- **upload SARIF** so findings appear in the Security tab beside static analysis
+
+All using the built-in `GITHUB_TOKEN`. No secret to configure.
+
+## Extras for AI coding agents
+
+### Give an AI chat the same context
 
 Instead of re-explaining your API surface to a new chat, hand it what
 Schema-Watch has already captured:
@@ -110,24 +147,6 @@ The handoff lives in `schema-watch.handoff.json` at the project root. Commit
 it alongside the code to carry context across machines. This is an explicit,
 Git-backed checkpoint, not automatic transcript sharing. See the
 [ MCP setup and handoff guide ](./packages/mcp/README.md).
-
-## Use it in CI
-
-No account required. Commit a baseline contract, then compare against it:
-
-```bash
-npx schema-watch export --out contract.json
-npx schema-watch check   --contract contract.json   --baseline .schema-watch/baseline.json   --frontend-src src   --sarif schema-watch.sarif     # exits 1 on a breaking change
-```
-
-Copy [`examples/github-action/schema-watch.yml`](./examples/github-action/schema-watch.yml)
-into `.github/workflows/` and it will:
-
-- **comment on the PR** with a diff of what changed and which files reference it
-- **publish a check run** you can require in branch protection to block merges
-- **upload SARIF** so findings appear in the Security tab beside static analysis
-
-All using the built-in `GITHUB_TOKEN`. No secret to configure.
 
 ## Local-first CI
 
