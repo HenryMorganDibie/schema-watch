@@ -156,7 +156,14 @@ you switch them on. It is the whole detection engine, and it stays free.
 
 ### Schema-Watch Cloud
 
-Live today:
+**Status: in progress, and not publicly hosted yet.** There is no public
+Cloud instance or signup at the moment. The backend and web app are built and
+run locally or on infrastructure you control (see
+[DEPLOYING.md](./docs/DEPLOYING.md)); a public launch is waiting on a custom
+domain. `sync` and the cloud CI gate therefore need a server you run
+yourself, pointed to by `cloudUrl`.
+
+Built, and available when you self-host:
 
 - Hosted history and a schema timeline: *when* did `userId` become a number
 - A shared CI baseline across branches, so a check does not depend on a
@@ -177,10 +184,9 @@ The planned items need centralised data across repositories, hosted
 integrations and background sync. They are the parts that are genuinely
 painful to run yourself, not artificial limits on the parts that are not.
 
-Cloud signup is **early access**: the app is deployed and running, but public
-self-service signup is still being finished, because production email delivery
-is waiting on a custom domain. The local tool needs none of that and is free
-forever.
+Public Cloud signup is not open yet. Production email delivery and secure
+cookies both need a custom domain, and the hosted instance will launch once
+that is in place. The local tool needs none of that and is free forever.
 
 ## Coming soon
 
@@ -196,7 +202,7 @@ the exact changed line, and organization-wide policy enforcement.
 - ✅ Accounts, email verification, password reset
 - ✅ Slack and Discord alerts with delivery tracking
 - ✅ Cloud backend and web app can be run locally or self-hosted on provider-neutral infrastructure
-- 🚧 Public Cloud signup, pending a custom domain for production email
+- 🚧 Hosted Cloud and public signup, not available yet: waiting on a custom domain for production email
 - 🚧 Team collaboration features in progress
 - 🚧 Production payment integrations in progress
 
