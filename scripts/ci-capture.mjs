@@ -15,7 +15,7 @@ if (!API) {
 const PROXY_PORT = 4590;
 const OUT = process.argv[2] ?? "contract.json";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const cli = path.join(repoRoot, "packages", "agent", "dist", "cli.js");
+const cli = path.join(repoRoot, "packages", "agent", "dist", "main.js");
 const workdir = mkdtempSync(path.join(tmpdir(), "schema-watch-ci-"));
 let agent;
 

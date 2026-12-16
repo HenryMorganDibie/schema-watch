@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
  */
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../..");
-const agentCli = path.join(repoRoot, "packages", "agent", "dist", "cli.js");
+const agentCli = path.join(repoRoot, "packages", "agent", "dist", "main.js");
 
 const API_PORT = 4570;
 const PROXY_PORT = 4560;
