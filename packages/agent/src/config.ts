@@ -57,8 +57,8 @@ export function loadConfig(arg?: string | { optional?: boolean; cwd?: string }):
 
   return {
     target,
-    proxyPort: fileConfig.proxyPort ?? Number(process.env.SCHEMA_WATCH_PROXY_PORT) ?? DEFAULTS.proxyPort,
-    apiPort: fileConfig.apiPort ?? Number(process.env.SCHEMA_WATCH_API_PORT) ?? DEFAULTS.apiPort,
+    proxyPort: fileConfig.proxyPort ?? envPort(process.env.SCHEMA_WATCH_PROXY_PORT) ?? DEFAULTS.proxyPort,
+    apiPort: fileConfig.apiPort ?? envPort(process.env.SCHEMA_WATCH_API_PORT) ?? DEFAULTS.apiPort,
     dbPath: fileConfig.dbPath ?? DEFAULTS.dbPath,
     frontendSrcDir: fileConfig.frontendSrcDir,
     sync: {
@@ -70,6 +70,13 @@ export function loadConfig(arg?: string | { optional?: boolean; cwd?: string }):
       cloudUrl: fileConfig.sync?.cloudUrl ?? process.env.SCHEMA_WATCH_CLOUD_URL,
     },
   };
+}
+
+/** A port from the environment, or undefined when it is unset or not a valid number. */
+function envPort(value: string | undefined): number | undefined {
+  if (value === undefined || value.trim() === "") return undefined;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 && n < 65536 ? n : undefined;
 }
 
 export function configPath(cwd: string = process.cwd()): string {
