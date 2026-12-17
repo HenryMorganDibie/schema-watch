@@ -7,6 +7,10 @@ import { badgeRoutes } from "./routes/badge.js";
 import { telemetryRoutes } from "./routes/telemetry.js";
 import { billingRoutes } from "./routes/billing.js";
 import { ciRoutes } from "./routes/ci.js";
+import { createConsumerRoutes } from "./routes/consumers.js";
+import { mayWriteConsumerRepo } from "./lib/consumersGate.js";
+import { prismaConsumerStore } from "./lib/consumersStore.js";
+import { requireApiKey } from "./plugins/authenticate.js";
 import { integrationRoutes } from "./routes/integrations.js";
 import { projectRoutes } from "./routes/projects.js";
 import { snapshotRoutes } from "./routes/snapshots.js";
@@ -62,6 +66,10 @@ export function buildApp() {
   app.register(projectRoutes, { prefix: "/api" });
   app.register(snapshotRoutes, { prefix: "/api" });
   app.register(ciRoutes, { prefix: "/api/ci" });
+  app.register(
+    createConsumerRoutes({ store: prismaConsumerStore, authenticate: requireApiKey, mayWrite: mayWriteConsumerRepo }),
+    { prefix: "/api/consumers" },
+  );
   app.register(integrationRoutes, { prefix: "/api" });
   app.register(billingRoutes, { prefix: "/api/billing" });
   app.register(badgeRoutes, { prefix: "/api/badge" });

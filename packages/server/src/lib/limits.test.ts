@@ -30,7 +30,7 @@ test("every plan defines every limit, so no resource is accidentally unmetered",
 });
 
 test("limits increase monotonically as plans get more expensive", () => {
-  for (const key of ["projects", "endpoints", "captures", "ciChecks", "historyDays"] as const) {
+  for (const key of ["projects", "endpoints", "captures", "ciChecks", "historyDays", "consumerRepos"] as const) {
     assert.ok(PLAN_LIMITS.PRO[key] >= PLAN_LIMITS.FREE[key], `PRO.${key} should not be below FREE`);
     assert.ok(PLAN_LIMITS.TEAM[key] >= PLAN_LIMITS.PRO[key], `TEAM.${key} should not be below PRO`);
   }
@@ -63,4 +63,10 @@ test("a refusal is machine readable, so a CLI can explain itself", () => {
   assert.equal(body.limit.plan, "FREE");
   // The reset date is what tells a blocked user whether to wait or upgrade.
   assert.equal(body.limit.resetsAt, "2026-09-01T00:00:00.000Z");
+});
+
+test("Cloud cross-repository impact is a Team-plan feature; the local CLI is never metered", () => {
+  assert.equal(PLAN_LIMITS.FREE.consumerRepos, 0);
+  assert.equal(PLAN_LIMITS.PRO.consumerRepos, 0);
+  assert.equal(PLAN_LIMITS.TEAM.consumerRepos, Infinity);
 });

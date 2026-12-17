@@ -9,7 +9,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "test": "tsx --test src/lib/notify/notify.test.ts src/lib/analytics.test.ts src/lib/limits.test.ts src/lib/session.test.ts"
+    "test": "tsx --test src/lib/notify/notify.test.ts src/lib/analytics.test.ts src/lib/limits.test.ts src/lib/session.test.ts src/lib/ciFindings.test.ts src/lib/consumers.test.ts src/lib/cloudCli.e2e.test.ts"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.1",

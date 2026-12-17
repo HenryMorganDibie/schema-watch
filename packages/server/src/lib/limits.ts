@@ -13,7 +13,7 @@ import { prisma } from "./prisma.js";
  * which only a verified payment webhook or a platform admin can change.
  */
 
-export type LimitKey = "projects" | "endpoints" | "captures" | "ciChecks" | "teamMembers" | "integrations";
+export type LimitKey = "projects" | "endpoints" | "captures" | "ciChecks" | "teamMembers" | "integrations" | "consumerRepos";
 
 export interface PlanLimits {
   /** Cloud projects per team. */
@@ -26,6 +26,8 @@ export interface PlanLimits {
   ciChecks: number;
   teamMembers: number;
   integrations: number;
+  /** Registered consumer repositories for cross-repository impact in Cloud CI. Local `index` and `check --index` are never metered. */
+  consumerRepos: number;
   /** Days of history retained. Enforced by reads, not by deletion. */
   historyDays: number;
 }
@@ -43,6 +45,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     ciChecks: 100,
     teamMembers: 1,
     integrations: 0,
+    consumerRepos: 0,
     historyDays: 7,
   },
   PRO: {
@@ -52,6 +55,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     ciChecks: 2_000,
     teamMembers: 1,
     integrations: 10,
+    consumerRepos: 0,
     historyDays: 365,
   },
   TEAM: {
@@ -61,6 +65,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     ciChecks: Infinity,
     teamMembers: Infinity,
     integrations: Infinity,
+    consumerRepos: Infinity,
     historyDays: Infinity,
   },
 };
@@ -121,6 +126,7 @@ export async function teamUsage(teamId: string): Promise<TeamUsage> {
       ci_checks: bigint;
       members: bigint;
       integrations: bigint;
+      consumer_repos: bigint;
     }[]
   >`
     SELECT
@@ -141,7 +147,8 @@ export async function teamUsage(teamId: string): Promise<TeamUsage> {
       (SELECT COUNT(*) FROM "TeamMember" WHERE "teamId" = ${teamId})::bigint AS members,
       (SELECT COUNT(*) FROM "Integration" i
         JOIN "Project" p ON p.id = i."projectId"
-        WHERE p."teamId" = ${teamId})::bigint AS integrations
+        WHERE p."teamId" = ${teamId})::bigint AS integrations,
+      (SELECT COUNT(*) FROM "ConsumerRepo" WHERE "teamId" = ${teamId})::bigint AS consumer_repos
   `;
 
   const r = rows[0]!;
@@ -155,6 +162,7 @@ export async function teamUsage(teamId: string): Promise<TeamUsage> {
     ciChecks: entry(Number(r.ci_checks), limits.ciChecks),
     teamMembers: entry(Number(r.members), limits.teamMembers),
     integrations: entry(Number(r.integrations), limits.integrations),
+    consumerRepos: entry(Number(r.consumer_repos), limits.consumerRepos),
   };
 }
 
