@@ -1,5 +1,6 @@
 import { summarizeChange } from "@schema-watch/core";
 import type { ComparisonResult, EndpointFinding } from "./compare.js";
+import { renderImpactConsole, renderImpactMarkdown } from "./impact.js";
 
 /** Hidden marker so repeated runs update one comment instead of adding a new
  * one on every push. */
@@ -78,6 +79,10 @@ export function renderMarkdownReport(result: ComparisonResult): string {
     lines.push("");
   }
 
+  if (result.impact) {
+    lines.push(renderImpactMarkdown(result.impact), "");
+  }
+
   lines.push("<sub>Shape-only diff: changing values never trigger this. ");
   lines.push("Update the committed baseline to accept these changes.</sub>");
 
@@ -98,5 +103,6 @@ export function renderConsoleReport(result: ComparisonResult): string {
       lines.push(`    affects: ${finding.affectedFiles.join(", ")}`);
     }
   }
+  if (result.impact) lines.push(renderImpactConsole(result.impact));
   return lines.join("\n");
 }

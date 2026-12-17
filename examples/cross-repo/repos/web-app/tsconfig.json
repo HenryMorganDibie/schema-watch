@@ -1,0 +1,4 @@
+{
+  // Path aliases are how real apps import across folders.
+  "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["./src/*"] } }
+}
