@@ -21,7 +21,8 @@ data across repositories, hosted integrations, and team coordination.
 | Slack / Discord alerts | ❌ | ✅ | ✅ |
 | Cloud sync across machines | ❌ | ✅ | ✅ |
 | GitHub App, inline PR reviews | ❌ | ❌ | ✅ |
-| Cross-repository impact analysis | ❌ | ❌ | ✅ |
+| Cross-repository impact from local indexes (`index`, `check --index`) | ✅ | ✅ | ✅ |
+| Cloud-registered repositories: `index --upload`, impact in the Cloud CI gate | ❌ | ❌ | ✅ |
 | Org policies, managed required checks | ❌ | ❌ | ✅ |
 | Roles and audit logs | ❌ | ❌ | ✅ |
 

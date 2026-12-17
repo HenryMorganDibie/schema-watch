@@ -170,7 +170,10 @@ it - the agent's local snapshot format is designed to serialize 1:1 into
 | POST | `/api/projects/:projectId/snapshots` | agent/CI pushes a snapshot; server diffs vs latest, stores `ContractChange`, fans out to integrations |
 | GET | `/api/projects/:projectId/endpoints` | list endpoints for a project |
 | GET | `/api/endpoints/:id/changes` | change history (cloud) |
-| POST | `/api/ci/check` | **CI gate**: body = current snapshots; returns `{ pass, breakingChanges[] }` - wire into a GitHub Action, exit non-zero on `pass: false` |
+| POST | `/api/ci/check` | **CI gate**: body = current snapshots; returns `{ pass, breakingChanges[], impact? }` (each breaking change carries `method`, `pathPattern`, `target`; `impact` lists affected files in the team's registered consumer repositories, Team plan) - wire into a GitHub Action, exit non-zero on `pass: false` |
+| PUT | `/api/consumers/:name/index` | register or refresh a consumer repository's index (API key; Team plan) |
+| GET | `/api/consumers` | list registered consumer repositories |
+| DELETE | `/api/consumers/:name` | unregister a consumer repository |
 | POST | `/api/projects/:projectId/integrations` | add Slack/Discord webhook or GitHub repo link |
 | POST | `/api/billing/checkout-session` | Stripe Checkout for FREE→PRO/TEAM upgrade |
 | POST | `/api/billing/webhook` | Stripe webhook → updates `Team.plan` |

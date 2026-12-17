@@ -11,6 +11,9 @@ What is shipped, what is next, and what is deliberately not being built.
 - Cloud app: signup, login, teams, projects, API keys, billing pages
 - Email verification and password reset
 - CI gate that exits non-zero on a breaking change
+- Cross-repository impact analysis: local consumer indexes (`schema-watch index`,
+  `check --index`) and Cloud-registered repositories (`index --upload`, impact in
+  the Cloud CI gate); see [CROSS_REPO.md](./CROSS_REPO.md)
 
 ## Integrations
 
@@ -42,23 +45,15 @@ Affected frontend files:
 - src/hooks/useUser.ts
 ```
 
-**Cross-repository impact analysis.** The differentiator, and the reason the
-Cloud is not just hosting. Register several repositories, index which files
-reference which endpoints, and a backend PR can then report impact across
-every consumer:
+**Cross-repository impact in Cloud: what is left.** Registering repositories
+(`schema-watch index --upload`), keeping them current from CI on every push, and
+showing impact in the Cloud CI gate are built and Team-plan gated. See
+[CROSS_REPO.md](./CROSS_REPO.md). Still to do:
 
-```
-Potential impact across 3 repositories
-
-web-app        src/components/UserCard.tsx, src/hooks/useUser.ts
-mobile-app     app/screens/Profile.tsx
-admin-portal   src/pages/users/[id].tsx
-```
-
-This needs repo registration, indexing workers, background sync and a
-maintained dependency graph. It cannot be reproduced by cloning the repo,
-which is precisely why it belongs in the paid tier rather than a limit on
-something that already works.
+- a page in the web app to see and remove registered repositories
+- a GitHub App that indexes repositories itself, for teams that would rather not
+  add a workflow to each one
+- an organization-wide dependency graph view across registered repositories
 
 **Schema approval workflow.** Acknowledge a breaking change, open a migration
 ticket, and coordinate the frontend release. Turns detection into change

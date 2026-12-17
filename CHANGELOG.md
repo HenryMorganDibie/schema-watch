@@ -2,7 +2,44 @@
 
 ## Unreleased (next: 0.2.0)
 
+### Added
+- **Cross-repository impact analysis.** `schema-watch index <dir>` builds a
+  consumer index of one repository (route strings, property names and import
+  paths, never source), and `schema-watch check --index <file>` (repeatable)
+  reports which files in which repositories are affected by a contract change.
+  Hits are ranked by evidence and carry reasons: a file that calls the endpoint,
+  reaches it through imports, reads the changed field, or, for a newly required
+  request field, shows no sign of sending it. Understands `fetch`, axios and
+  client-style calls, base-URL prefixes, template literals and concatenation,
+  tsconfig path aliases, Vue and Svelte files, Dart, Kotlin and Swift. Indexes
+  record their commit and age, and stale ones are flagged. Included in the PR
+  comment, `--impact-json` and the console report. Reports are unchanged when
+  no index is given. See `docs/CROSS_REPO.md`.
+- **Cross-repository impact narrows by imported name** (JavaScript and
+  TypeScript). The index records which exported declaration each call site is in
+  and which names each file imports, and the import walk follows an edge only
+  when the importer takes a name that carries the endpoint. Barrel files pass
+  names through; anything unknown falls back to file-level, and older indexes
+  work unchanged.
+- `tsconfig.json` path aliases are read through relative `extends` chains and
+  Vite-style `references`.
+- **Cloud: registered repositories.** `schema-watch index --upload` registers or
+  refreshes a repository's index (`PUT /api/consumers/:name/index`, plus list and
+  delete), and `POST /api/ci/check` returns an `impact` report against every
+  registered repository. Team plan only (`consumerRepos` limit, 0 on Free and
+  Pro); the local workflow is never metered. Includes migration
+  `20261217000000_consumer_repos` and `examples/github-action/schema-watch-index-upload.yml`.
+- `POST /api/ci/check` returns `method`, `pathPattern` and `target` on each
+  breaking change, so impact works on Cloud-gate findings. Additive; older
+  clients ignore the fields, older servers still work with the CLI.
+- `npm run demo:cross-repo`: indexes three sample repositories (React, Dart,
+  Vue), runs the real CLI against a backend change and asserts on the result.
+- `@schema-watch/core` exports the impact engine (`buildConsumerIndex`,
+  `computeImpact`, `matchEndpointPath`, `parseConsumerIndex`), browser-safe like
+  the rest of the package.
+
 ### Fixed
+- Source indexing could take minutes on a pathological file (an unterminated template literal, a long run of `${` or `export {`, a destructuring pattern with no `=`) because several regular expressions rescanned the rest of the file from every occurrence. All are now bounded or replaced by a linear scan, guarded by a fuzz test.
 - `start` crashed with a NaN port when the config file set no ports and the
   port environment variables were unset. Ports now fall back to 4560 and 4561.
 - The "SQLite is an experimental feature" warning is no longer printed on every

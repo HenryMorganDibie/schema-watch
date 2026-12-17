@@ -1,0 +1,44 @@
+# Keep Cloud's copy of this repository's consumer index current.
+#
+# Copy this to .github/workflows/schema-watch-index.yml in each repository that
+# CALLS your API (web app, mobile app, admin portal). On every push to the
+# default branch it indexes the repository and uploads the result, so Cloud CI
+# in your backend can check a change against what is deployed, with nobody
+# wiring index files between pipelines.
+#
+# Needs a Team-plan Schema-Watch Cloud server and an API key:
+#   CLOUD_URL  repository variable, the address of your Cloud server
+#   SCHEMA_WATCH_API_KEY  repository secret
+#
+# The index holds file paths, route strings and property names, never source.
+
+name: schema-watch-index
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Point the first argument at the app directory if the repository holds
+      # more than the app (a monorepo), so the index stays small.
+      - name: Index and upload
+        env:
+          SCHEMA_WATCH_API_KEY: ${{ secrets.SCHEMA_WATCH_API_KEY }}
+        run: |
+          npx schema-watch index . \
+            --repo "${{ github.event.repository.name }}" \
+            --upload \
+            --cloud-url "${{ vars.CLOUD_URL }}"
