@@ -138,6 +138,7 @@ model Team {
   projects             Project[]
   apiKeys              ApiKey[]
   telemetryInstallations TelemetryInstallation[]
+  consumerRepos        ConsumerRepo[]
 }
 
 model TeamMember {
@@ -160,6 +161,37 @@ model ApiKey {
   teamId     String
   lastUsedAt DateTime?
   createdAt  DateTime  @default(now())
+}
+
+// A repository that calls the team's APIs, registered so a backend change can
+// be checked against every consumer without wiring index files between
+// pipelines. Registration happens by uploading the first index; only the
+// latest index per repository is kept, because impact is computed against what
+// is deployed now, not what was.
+//
+// The index holds file paths, route strings and property names, never source
+// code. Team plan only; see PLAN_LIMITS.consumerRepos.
+model ConsumerRepo {
+  id        String                 @id @default(cuid())
+  team      Team                   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  teamId    String
+  name      String
+  createdAt DateTime               @default(now())
+  index     ConsumerIndexSnapshot?
+
+  @@unique([teamId, name])
+}
+
+model ConsumerIndexSnapshot {
+  id             String       @id @default(cuid())
+  repo           ConsumerRepo @relation(fields: [repoId], references: [id], onDelete: Cascade)
+  repoId         String       @unique
+  commit         String?
+  generatedAt    DateTime
+  fileCount      Int
+  referenceCount Int
+  data           Json
+  uploadedAt     DateTime     @default(now())
 }
 
 model Project {

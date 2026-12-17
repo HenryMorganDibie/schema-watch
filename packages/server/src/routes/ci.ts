@@ -1,5 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import type { BodyTarget, SchemaNode } from "@schema-watch/core";
+import { cloudImpact } from "../lib/ciImpact.js";
+import { buildBreakingChanges } from "../lib/ciFindings.js";
+import { planIncludesImpact } from "../lib/consumersGate.js";
+import { prismaConsumerStore } from "../lib/consumersStore.js";
 import { ingestSnapshot } from "../lib/diffProject.js";
 import { recordEventAsync } from "../lib/analytics.js";
 import { checkLimit, limitError } from "../lib/limits.js";
@@ -58,9 +62,7 @@ export async function ciRoutes(app: FastifyInstance): Promise<void> {
       ),
     );
 
-    const breakingChanges = results
-      .filter((r) => r.change?.severity === "BREAKING")
-      .map((r) => ({ endpointId: r.endpointId, changes: r.change!.changes, affectedFiles: r.change!.affectedFiles }));
+    const breakingChanges = buildBreakingChanges(entries, results);
 
     recordEventAsync({
       eventName: "ci_check_run",
@@ -68,6 +70,14 @@ export async function ciRoutes(app: FastifyInstance): Promise<void> {
       metadata: { endpoints: entries.length, breaking: breakingChanges.length },
     });
 
-    return reply.send({ pass: breakingChanges.length === 0, breakingChanges });
+    // Which files in the team's registered repositories feel these changes.
+    // Absent when the plan does not include it or nothing is registered.
+    const { impact } = await cloudImpact(project.teamId, breakingChanges, {
+      store: prismaConsumerStore,
+      planIncludesImpact,
+      log: (message) => req.log.warn(message),
+    });
+
+    return reply.send({ pass: breakingChanges.length === 0, breakingChanges, ...(impact ? { impact } : {}) });
   });
 }

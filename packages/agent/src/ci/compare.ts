@@ -1,4 +1,4 @@
-import { diffSchemas, worstSeverity, type ChangeSeverity, type SchemaChange } from "@schema-watch/core";
+import { diffSchemas, worstSeverity, type ChangeSeverity, type ImpactReport, type SchemaChange } from "@schema-watch/core";
 import type { ContractEntry } from "../export.js";
 
 export interface EndpointFinding {
@@ -15,6 +15,8 @@ export interface ComparisonResult {
   pass: boolean;
   /** Endpoints in the new contract that the baseline had never seen. */
   newEndpoints: string[];
+  /** Which files in other repositories consume the changed endpoints; set only when consumer indexes were supplied. */
+  impact?: ImpactReport;
 }
 
 const key = (e: ContractEntry) => `${e.method} ${e.pathPattern} ${e.target}`;

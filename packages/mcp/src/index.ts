@@ -21,7 +21,7 @@ const config = loadConfig({ cwd });
 // to; WAL makes concurrent reads safe, this just tolerates a transient lock.
 const db = openDatabase(config.dbPath, { timeout: 2000 });
 
-const server = new McpServer({ name: "schema-watch-mcp", version: "0.1.0" });
+const server = new McpServer({ name: "schema-watch-mcp", version: "0.2.0" });
 
 server.registerResource(
   "context-brief",

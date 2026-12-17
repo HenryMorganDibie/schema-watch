@@ -1,0 +1,67 @@
+# Cross-repository impact, in the backend's CI.
+#
+# Copy this to .github/workflows/schema-watch-cross-repo.yml in the BACKEND
+# repository. It does the same contract check as schema-watch.yml, and also
+# reports which files in your other repositories the change would reach.
+#
+# Needs a token that can read the consuming repositories. The default
+# GITHUB_TOKEN only reads this one; create a fine-grained token with read-only
+# "Contents" access to the others and store it as CONSUMER_REPOS_TOKEN.
+#
+# Index files hold route strings, property names and file paths, never source.
+
+name: schema-watch-cross-repo
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: write
+
+jobs:
+  contract-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm ci
+
+      # Drive traffic through the proxy so there is a contract to compare.
+      - run: npm test
+      - run: npx schema-watch export --out contract.json
+
+      # Check out each consuming repository next to this one. Indexing its
+      # default branch answers: "what does this change do to what is deployed?"
+      - uses: actions/checkout@v4
+        with:
+          repository: your-org/web-app
+          path: consumers/web-app
+          token: ${{ secrets.CONSUMER_REPOS_TOKEN }}
+
+      - uses: actions/checkout@v4
+        with:
+          repository: your-org/mobile-app
+          path: consumers/mobile-app
+          token: ${{ secrets.CONSUMER_REPOS_TOKEN }}
+
+      - name: Index the consumers
+        run: |
+          npx schema-watch index consumers/web-app    --repo web-app    --out web.consumers.json
+          npx schema-watch index consumers/mobile-app --repo mobile-app --out mobile.consumers.json
+
+      - name: Check the contract and report impact
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npx schema-watch check \
+            --contract contract.json \
+            --baseline .schema-watch/baseline.json \
+            --index web.consumers.json \
+            --index mobile.consumers.json \
+            --impact-json impact.json

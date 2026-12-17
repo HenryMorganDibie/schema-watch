@@ -7,6 +7,7 @@
   ],
   "scripts": {
     "demo": "node examples/demo/run-demo.mjs",
+    "demo:cross-repo": "npm run build --workspace packages/core && npm run build --workspace packages/agent && node examples/cross-repo/run-cross-repo-demo.mjs",
     "deps:build": "npm run build --workspace packages/core && npm run build --workspace packages/agent && npm run db:generate --workspace packages/server",
     "build": "npm run deps:build && npm run build --workspaces --if-present && npm run bundle --workspace packages/agent",
     "typecheck": "npm run deps:build && npm run typecheck --workspaces --if-present",

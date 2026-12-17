@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { SchemaChange } from "@schema-watch/core";
+import { computeImpact, parseConsumerIndex, type ConsumerIndex, type SchemaChange } from "@schema-watch/core";
 import { configPath, loadConfig, DEFAULTS, type AgentConfig } from "./config.js";
 import { compareContracts, type ComparisonResult } from "./ci/compare.js";
 import { renderConsoleReport, renderMarkdownReport } from "./ci/format.js";
@@ -9,6 +9,9 @@ import { createCheckRun, readGitHubContext, upsertPullRequestComment } from "./c
 import { renderSarif } from "./ci/sarif.js";
 import { exportContract, type ContractEntry } from "./export.js";
 import { findAffectedFiles } from "./proxy/affectedFiles.js";
+import { cloudBodyToResult, type CloudGateBody } from "./ci/cloudResult.js";
+import { indexRepository } from "./impact/indexRepo.js";
+import { uploadIndex } from "./impact/upload.js";
 import { openDatabase } from "./storage/sqlite.js";
 import { startProxyServer } from "./proxy/server.js";
 import { startApiServer } from "./api/server.js";
@@ -51,6 +54,11 @@ switch (command) {
   case "context":
     runContext(rest);
     record("cli_context", CLI_VERSION);
+    break;
+  case "index":
+    // No telemetry event: the event list is fixed, and an index command
+    // sends nothing about the repositories it reads.
+    await runIndex(rest);
     break;
   case "telemetry":
     await runTelemetry(rest);
@@ -139,6 +147,22 @@ Usage:
       --frontend-src <dir>            Scan this directory for files referencing changed endpoints
       --sarif <file>                  Also write SARIF 2.1.0 for GitHub code scanning
       --project <id> --api-key <key>  Use the cloud gate instead of --baseline
+      --index <file>                  Add cross-repository impact from a consumer index
+                                       (repeat for each repository)
+      --impact-depth <n>              Import hops to follow from a call site (default: 2)
+      --index-max-age-days <n>        Flag indexes older than this as stale (default: 14)
+      --impact-json <file>            Also write the impact report as JSON
+                                       (with the cloud gate, impact against repositories
+                                       registered in Cloud is included automatically)
+  schema-watch index [dir] [options]  Index which files in a repository call which endpoints.
+      --repo <name>                   Name used in reports (default: package.json name)
+      --out <file>                    Where to write it (default: schema-watch.consumers.json)
+      --api-prefix <segment>          Treat /<segment>/... as API paths too (repeatable)
+      --include-tests                 Keep test, mock and story files (skipped by default)
+      --upload                        Also register this index in Cloud, so Cloud CI checks
+                                       backend changes against it (needs --cloud-url and
+                                       --api-key, or SCHEMA_WATCH_CLOUD_URL and
+                                       SCHEMA_WATCH_API_KEY; Team plan)
   schema-watch telemetry [status|enable|disable]
       Anonymous usage telemetry. OFF unless you turn it on.
       link --api-key <key>            Optionally count this machine and your CI
@@ -156,6 +180,12 @@ Example:
   # in CI, after your integration tests have driven traffic through the proxy:
   schema-watch export --out contract.json
   schema-watch check --contract contract.json --baseline .schema-watch/baseline.json
+
+  # which other repositories does a backend change reach?
+  schema-watch index ../web-app --out web.consumers.json
+  schema-watch index ../mobile-app --out mobile.consumers.json
+  schema-watch check --contract contract.json --baseline baseline.json \\
+      --index web.consumers.json --index mobile.consumers.json
 `);
 }
 
@@ -221,6 +251,108 @@ here until a request or response shape actually changes.
 function flagValue(args: string[], flag: string): string | undefined {
   const index = args.indexOf(flag);
   return index !== -1 ? args[index + 1] : undefined;
+}
+
+/** Every value given for a repeatable flag, in order: `--index a.json --index b.json`. */
+function flagValues(args: string[], flag: string): string[] {
+  const values: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === flag && args[i + 1] !== undefined) values.push(args[i + 1]!);
+  }
+  return values;
+}
+
+function numberFlag(args: string[], flag: string, fallback: number, min: number, max: number): number {
+  const raw = flagValue(args, flag);
+  if (raw === undefined) return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < min || value > max) {
+    console.error(`${flag} must be a whole number from ${min} to ${max}, got "${raw}".`);
+    process.exit(2);
+  }
+  return value;
+}
+
+function readConsumerIndex(file: string): ConsumerIndex {
+  if (!existsSync(file)) {
+    console.error(`Consumer index not found: ${file}\nCreate one with: schema-watch index <repo-dir> --out ${file}`);
+    process.exit(2);
+  }
+  try {
+    return parseConsumerIndex(JSON.parse(readFileSync(file, "utf-8")));
+  } catch (err) {
+    console.error(`${file}: ${(err as Error).message}`);
+    process.exit(2);
+  }
+}
+
+/**
+ * Builds the consumer index for one repository: which files call which
+ * endpoints, which properties they read, and how files import each other.
+ * Run it in each consuming repository, then pass the files to `check --index`
+ * in the backend's CI.
+ */
+async function runIndex(args: string[]): Promise<void> {
+  const valueFlags = new Set(["--repo", "--out", "--api-prefix", "--cloud-url", "--api-key"]);
+  const positional: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    if (valueFlags.has(arg)) i++;
+    else if (!arg.startsWith("--")) positional.push(arg);
+  }
+
+  const dir = positional[0] ?? ".";
+  const outPath = flagValue(args, "--out") ?? "schema-watch.consumers.json";
+
+  let result;
+  try {
+    result = indexRepository({
+      dir,
+      ...(flagValue(args, "--repo") ? { repo: flagValue(args, "--repo")! } : {}),
+      apiPrefixes: flagValues(args, "--api-prefix"),
+      includeTests: args.includes("--include-tests"),
+    });
+  } catch (err) {
+    console.error((err as Error).message);
+    process.exit(2);
+  }
+
+  const { index, stats } = result;
+  writeFileSync(outPath, JSON.stringify(index, null, 2) + "\n");
+
+  const references = index.files.reduce((n, f) => n + f.references.length, 0);
+  const withRefs = index.files.filter((f) => f.references.length > 0).length;
+  console.log(`Indexed ${index.repo}${index.commit ? ` @ ${index.commit.slice(0, 7)}` : ""}`);
+  console.log(`  ${stats.scanned} source files scanned, ${withRefs} reference an endpoint (${references} references)`);
+  if (Object.keys(stats.aliases).length > 0) {
+    console.log(`  import aliases: ${Object.entries(stats.aliases).map(([k, v]) => `${k} -> ${v || "./"}`).join(", ")}`);
+  }
+  if (stats.skippedTests > 0) console.log(`  skipped ${stats.skippedTests} test/mock files (use --include-tests to keep them)`);
+  if (stats.skippedLarge > 0) console.log(`  skipped ${stats.skippedLarge} files over 1 MB`);
+  if (stats.capped) console.warn("  warning: stopped at 20000 files; point the command at the app directory to index the rest");
+  if (references === 0) {
+    console.warn("  warning: no endpoint references found. Check the directory, or pass --api-prefix <segment> if your API is not under /api.");
+  }
+  console.log(`Wrote ${outPath}`);
+
+  if (args.includes("--upload")) {
+    const config = loadConfig({ optional: true });
+    const cloudUrl = flagValue(args, "--cloud-url") ?? config?.sync.cloudUrl;
+    const apiKey = flagValue(args, "--api-key") ?? process.env.SCHEMA_WATCH_API_KEY ?? config?.sync.apiKey;
+    if (!cloudUrl || !apiKey) {
+      console.error("--upload needs a Cloud server and an API key: pass --cloud-url and --api-key, or set SCHEMA_WATCH_CLOUD_URL and SCHEMA_WATCH_API_KEY.");
+      process.exit(2);
+    }
+    const uploaded = await uploadIndex({ cloudUrl, apiKey, index });
+    if (!uploaded.ok) {
+      console.error(`Upload failed: ${uploaded.message}`);
+      process.exit(2);
+    }
+    console.log(`${uploaded.created ? "Registered" : "Refreshed"} ${index.repo} in Cloud (${uploaded.files} files, ${uploaded.references} references).`);
+    console.log("Cloud CI now checks backend changes against this repository.");
+    return;
+  }
+  console.log(`Use it in the backend's CI: schema-watch check --baseline <file> --index ${outPath}`);
 }
 
 function runExport(args: string[]): void {
@@ -309,6 +441,18 @@ async function runCheck(args: string[]): Promise<void> {
     ? compareContracts(readContractFile(baselineFile), entries, buildAffectedFinder(args, config))
     : await checkAgainstCloud(entries, projectId!, apiKey!, cloudUrl!);
 
+  const indexFiles = flagValues(args, "--index");
+  if (indexFiles.length > 0) {
+    result.impact = computeImpact(result.findings, indexFiles.map(readConsumerIndex), {
+      maxDepth: numberFlag(args, "--impact-depth", 2, 0, 6),
+      maxAgeDays: numberFlag(args, "--index-max-age-days", 14, 1, 3650),
+    });
+    const impactJson = flagValue(args, "--impact-json");
+    if (impactJson) {
+      writeFileSync(impactJson, JSON.stringify(result.impact, null, 2) + "\n");
+    }
+  }
+
   console.log(renderConsoleReport(result));
 
   const sarifPath = flagValue(args, "--sarif");
@@ -372,23 +516,7 @@ async function checkAgainstCloud(
     process.exit(2);
   }
 
-  const body = (await response.json()) as {
-    pass: boolean;
-    breakingChanges: { endpointId: string; changes: SchemaChange[]; affectedFiles: string[] }[];
-  };
-
-  return {
-    pass: body.pass,
-    newEndpoints: [],
-    findings: body.breakingChanges.map((b) => ({
-      method: "",
-      pathPattern: b.endpointId,
-      target: "response" as const,
-      severity: "BREAKING" as const,
-      changes: b.changes,
-      affectedFiles: b.affectedFiles,
-    })),
-  };
+  return cloudBodyToResult((await response.json()) as CloudGateBody);
 }
 
 /** Posts the report when running inside GitHub Actions; a no-op anywhere else. */

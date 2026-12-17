@@ -120,6 +120,38 @@ into `.github/workflows/` and it will:
 
 All using the built-in `GITHUB_TOKEN`. No secret to configure.
 
+## Cross-repository impact
+
+A backend change rarely breaks only the repository it lives in. Index each
+repository that calls your API, then let the backend's CI report which of
+*their* files feel a change:
+
+```bash
+npx schema-watch index ../web-app    --out web.consumers.json
+npx schema-watch index ../mobile-app --out mobile.consumers.json
+npx schema-watch check --contract contract.json --baseline .schema-watch/baseline.json \
+  --index web.consumers.json --index mobile.consumers.json
+```
+
+```
+BREAKING  GET /api/users/:id (response)
+    mobile-app: 1 file, high confidence (95)
+        lib/services/user_service.dart:8  (GET call; reads `userId`)
+    web-app: 3 files, medium confidence (53)
+        src/components/UserCard.tsx  (via useUser.ts > users.ts; reads `userId`, `avatarUrl`)
+```
+
+It follows imports (a component is linked to the `fetch` inside the API client
+it uses), understands React, Vue, Svelte, Dart, Kotlin and Swift call styles,
+treats a newly required *request* field as a risk for the consumers that do not
+send it, flags stale indexes, and says plainly when an endpoint has no known
+consumers. It is static analysis, so it ranks likely consumers by evidence
+instead of proving them. An index holds paths, routes and property names, never
+source code. On a Team plan, `schema-watch index --upload` registers the
+repository in Cloud so the Cloud CI gate checks backend changes against it
+automatically. Details and limits: [CROSS_REPO.md](./docs/CROSS_REPO.md). Try it
+with `npm run demo:cross-repo`.
+
 ## Extras for AI coding agents
 
 ### Give an AI chat the same context
@@ -197,8 +229,6 @@ Built, and available when you self-host:
 
 Planned, and not built yet:
 
-- **Cross-repository impact analysis** - one backend change, every consuming
-  repo listed with the exact files
 - GitHub App with branded PR reviews and inline comments on the changed line
 - Organization-wide policies and managed required checks
 - Audit logs
@@ -221,6 +251,7 @@ the exact changed line, and organization-wide policy enforcement.
 - ✅ Local monitoring and contract diffing
 - ✅ Live dashboard with diff viewer
 - ✅ Affected-file detection
+- ✅ Cross-repository impact: local consumer indexes, and Cloud-registered repositories on the Team plan
 - ✅ CI contract checks
 - ✅ Accounts, email verification, password reset
 - ✅ Slack and Discord alerts with delivery tracking
@@ -239,6 +270,7 @@ The local tool is free forever and needs no account.
 | [DEPLOYING.md](./docs/DEPLOYING.md) | hosting the cloud backend and app |
 | [SECURITY.md](./SECURITY.md) | auth, tokens, password policy, known gaps |
 | [BILLING.md](./docs/BILLING.md) | plans, processors, how pricing is enforced |
+| [CROSS_REPO.md](./docs/CROSS_REPO.md) | cross-repository impact: how consumers are found, scored and where it stops |
 | [ROADMAP.md](./docs/ROADMAP.md) | what is next, and what is deliberately not built |
 | [PRIVACY.md](./docs/PRIVACY.md) | what telemetry is collected, and what never is |
 | [SECURITY-ROADMAP.md](./docs/SECURITY-ROADMAP.md) | what is still outstanding before serious public adoption |
@@ -290,7 +322,9 @@ packages/
 
 ```bash
 npm run test --workspace packages/core
+npm run test --workspace packages/agent
 npm run typecheck --workspaces
+npm run demo:cross-repo   # end-to-end acceptance test of cross-repository impact
 ```
 
 The diff engine's rules are written as executable tests in

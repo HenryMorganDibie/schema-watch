@@ -5,3 +5,4 @@ export * from "./types.js";
 export * from "./infer.js";
 export * from "./diff.js";
 export * from "./pathPattern.js";
+export * from "./consumers/index.js";
