@@ -17,7 +17,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test src/infer.test.ts src/diff.test.ts src/consumers/consumers.test.ts src/consumers/symbols.test.ts"
+    "test": "tsx --test src/infer.test.ts src/diff.test.ts src/consumers/consumers.test.ts src/consumers/symbols.test.ts",
+    "prepack": "npm run build"
   },
   "devDependencies": {
     "typescript": "^5.6.3"
