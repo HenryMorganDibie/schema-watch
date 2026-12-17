@@ -1,6 +1,6 @@
 {
   "name": "@schema-watch/mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "bin": {
     "schema-watch-mcp": "./dist/index.js"
@@ -17,7 +17,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@schema-watch/core": "*",
-    "schema-watch": "^0.1.0",
+    "schema-watch": "^0.2.0",
     "zod": "^3.25.0"
   },
   "devDependencies": {

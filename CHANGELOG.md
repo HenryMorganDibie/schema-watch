@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (next: 0.2.0)
+## 0.2.0 (2026-12-17)
 
 ### Added
 - **Cross-repository impact analysis.** `schema-watch index <dir>` builds a

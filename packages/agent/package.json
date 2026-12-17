@@ -1,6 +1,6 @@
 {
   "name": "schema-watch",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "bin": {
     "schema-watch": "dist/main.js"
@@ -24,7 +24,7 @@
     "test": "tsx --test src/ci/compare.test.ts src/context/brief.test.ts src/telemetry/telemetry.test.ts src/config.test.ts src/impact/indexRepo.test.ts src/ci/impact.test.ts src/ci/cloudResult.test.ts src/impact/upload.test.ts"
   },
   "dependencies": {
-    "@schema-watch/core": "^0.1.0",
+    "@schema-watch/core": "^0.2.0",
     "express": "^4.21.1",
     "ws": "^8.18.0"
   },
