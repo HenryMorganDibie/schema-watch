@@ -157,12 +157,22 @@ with `npm run demo:cross-repo`.
 Schema Watch includes an experimental, local-first security toolkit alongside
 its API contract monitoring. It currently provides two deterministic checks:
 
+Build the local CLI from this checkout first:
+
+    npm install
+    npm run build --workspace packages/core
+    npm run build --workspace packages/agent
+
+Until this feature is published to npm, invoke it from the repository with
+the built entry point shown below. After publication, the equivalent command
+will be available through the npm package.
+
 ### Audit AI application source
 
-    npx schema-watch security audit .
-    npx schema-watch security audit ./apps/assistant --json
-    npx schema-watch security audit ./apps/assistant --sarif schema-watch-ai.sarif
-    npx schema-watch security audit . --fail-on medium
+    node packages/agent/dist/main.js security audit .
+    node packages/agent/dist/main.js security audit ./apps/assistant --json
+    node packages/agent/dist/main.js security audit ./apps/assistant --sarif schema-watch-ai.sarif
+    node packages/agent/dist/main.js security audit . --fail-on medium
 
 The source audit looks for risky patterns around prompt construction, untrusted
 input, broad tool permissions, shell execution near model integrations,
@@ -177,8 +187,8 @@ application as secure. It does not upload source code or call an AI provider.
 
 ### Check an authorised network endpoint
 
-    npx schema-watch security network https://api.example.com
-    npx schema-watch security network api.example.com --json
+    node packages/agent/dist/main.js security network https://api.example.com
+    node packages/agent/dist/main.js security network api.example.com --json
 
 The network check resolves DNS, inspects the TLS certificate and checks common
 HTTPS response security headers. It performs a small number of read-only

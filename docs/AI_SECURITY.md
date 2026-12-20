@@ -4,12 +4,22 @@ Schema Watch provides two experimental, deterministic local checks. They are
 additive to API contract monitoring and do not require Cloud, an account or a
 domain.
 
+Build the local CLI from this checkout first:
+
+    npm install
+    npm run build --workspace packages/core
+    npm run build --workspace packages/agent
+
+Until this feature is published to npm, invoke it from the repository with
+the built entry point shown below. After publication, the equivalent command
+will be available through the npm package.
+
 ## AI application source audit
 
-    schema-watch security audit .
-    schema-watch security audit ./apps/assistant --json
-    schema-watch security audit ./apps/assistant --sarif schema-watch-ai.sarif
-    schema-watch security audit . --fail-on medium
+    node packages/agent/dist/main.js security audit .
+    node packages/agent/dist/main.js security audit ./apps/assistant --json
+    node packages/agent/dist/main.js security audit ./apps/assistant --sarif schema-watch-ai.sarif
+    node packages/agent/dist/main.js security audit . --fail-on medium
 
 The audit inspects source files only. It checks for suspicious system/developer
 prompt interpolation, shell or dynamic-code execution in AI integration files,
@@ -26,8 +36,8 @@ medium, low, critical or none to adjust it.
 
 ## Network posture check
 
-    schema-watch security network https://api.example.com
-    schema-watch security network api.example.com --json
+    node packages/agent/dist/main.js security network https://api.example.com
+    node packages/agent/dist/main.js security network api.example.com --json
 
 The check resolves DNS, inspects the TLS certificate and performs a single
 read-only HTTPS HEAD / request to inspect common security headers. It does
