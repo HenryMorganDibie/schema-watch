@@ -38,7 +38,7 @@ const RULES = [
   { id:"SW-AI-006", title:"Model output may reach an unsafe HTML rendering sink", severity:"high", confidence:"medium",
     description:"An AI integration file writes content into innerHTML or dangerouslySetInnerHTML.",
     recommendation:"Render model output as text by default. If rich HTML is required, sanitize with a maintained allowlist-based sanitizer and use a restrictive Content Security Policy.",
-    pattern:/\b(?:dangerouslySetInnerHTML|innerHTML\s*=)\b/i, ai:true },
+    pattern:/\b(?:dangerouslySetInnerHTML|innerHTML\s*=)/i, ai:true },
   { id:"SW-AI-007", title:"Retrieved content and model prompt construction share a code path", severity:"medium", confidence:"medium",
     description:"A retrieval or vector-search operation appears in the same file as prompt construction. Retrieved documents should be treated as untrusted input.",
     recommendation:"Preserve provenance for retrieved content, separate it from trusted instructions, constrain retrieval scope, and validate every tool action independently of model output.",

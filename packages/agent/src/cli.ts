@@ -201,7 +201,7 @@ Example:
 async function runSecurity(args: string[]): Promise<void> {
   const subcommand = args[0];
   if (subcommand === "audit") {
-    const dir = args.slice(1).find((arg) => !arg.startsWith("--")) ?? ".";
+    const dir = args[1] && !args[1].startsWith("--") ? args[1] : ".";
     const report = auditAiProject(dir);
     const sarifPath = flagValue(args, "--sarif");
     if (sarifPath) writeFileSync(sarifPath, renderAiAuditSarif(report) + "\n");
