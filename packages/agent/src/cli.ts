@@ -19,6 +19,8 @@ import { buildContextBrief } from "./context/brief.js";
 import { renderContextBriefMarkdown } from "./context/markdown.js";
 import { writeContextFile, upsertFencedBlock } from "./context/write.js";
 import { firstRunNotice, hasDecided, linkInstallation, record, setTelemetryEnabled, telemetryEndpointConfigured, telemetryStatus } from "./telemetry/index.js";
+import { auditAiProject, renderAiAuditSarif } from "./security/aiAudit.js";
+import { auditNetworkTarget } from "./security/networkAudit.js";
 
 const CONTEXT_START_MARKER = "<!-- schema-watch-context:start -->";
 const CONTEXT_END_MARKER = "<!-- schema-watch-context:end -->";
@@ -59,6 +61,9 @@ switch (command) {
     // No telemetry event: the event list is fixed, and an index command
     // sends nothing about the repositories it reads.
     await runIndex(rest);
+    break;
+  case "security":
+    await runSecurity(rest);
     break;
   case "telemetry":
     await runTelemetry(rest);
@@ -163,6 +168,10 @@ Usage:
                                        backend changes against it (needs --cloud-url and
                                        --api-key, or SCHEMA_WATCH_CLOUD_URL and
                                        SCHEMA_WATCH_API_KEY; Team plan)
+  schema-watch security audit [dir] [--json] [--sarif <file>]
+      Locally audit AI application source for risky prompt, tool, logging and output patterns.
+  schema-watch security network <host-or-url> [--json]
+      Check DNS, TLS certificate and HTTPS security headers for an authorised host.
   schema-watch telemetry [status|enable|disable]
       Anonymous usage telemetry. OFF unless you turn it on.
       link --api-key <key>            Optionally count this machine and your CI
@@ -187,6 +196,71 @@ Example:
   schema-watch check --contract contract.json --baseline baseline.json \\
       --index web.consumers.json --index mobile.consumers.json
 `);
+}
+
+async function runSecurity(args: string[]): Promise<void> {
+  const subcommand = args[0];
+  if (subcommand === "audit") {
+    const dir = args.slice(1).find((arg) => !arg.startsWith("--")) ?? ".";
+    const report = auditAiProject(dir);
+    const sarifPath = flagValue(args, "--sarif");
+    if (sarifPath) writeFileSync(sarifPath, renderAiAuditSarif(report) + "\n");
+    if (args.includes("--json")) {
+      console.log(JSON.stringify(report, null, 2));
+    } else {
+      console.log("Schema Watch AI application security audit");
+      console.log("  Target:       " + path.resolve(dir));
+      console.log("  Files:        " + report.scannedFiles + " scanned (" + report.aiRelatedFiles + " AI-related)");
+      console.log("  Findings:     " + report.findings.length);
+      console.log("  Risk score:   " + report.riskScore + "/100 (" + report.riskLevel.toUpperCase() + ")");
+      console.log("");
+      for (const finding of report.findings) {
+        console.log(finding.severity.toUpperCase().padEnd(8) + " " + finding.ruleId + " " + finding.file + ":" + finding.line);
+        console.log("         " + finding.title);
+        console.log("         Evidence: " + finding.evidence);
+        console.log("         Fix:      " + finding.recommendation);
+      }
+      if (report.findings.length === 0) console.log("No matching risky patterns were found. This is not proof that the application is secure.");
+      if (sarifPath) console.log("\nSARIF written to " + sarifPath);
+      console.log("\nThis is heuristic source analysis, not a penetration test or proof of exploitability.");
+    }
+    const failOn = flagValue(args, "--fail-on") ?? "high";
+    const levels = ["none", "low", "medium", "high", "critical"];
+    if (!levels.includes(failOn)) {
+      console.error("--fail-on must be none, low, medium, high or critical.");
+      process.exit(2);
+    }
+    const order = ["info", "low", "medium", "high", "critical"];
+    if (failOn !== "none" && report.findings.some((f) => order.indexOf(f.severity) >= order.indexOf(failOn))) process.exitCode = 1;
+    return;
+  }
+  if (subcommand === "network") {
+    const target = args.slice(1).find((arg) => !arg.startsWith("--"));
+    if (!target) {
+      console.error("Usage: schema-watch security network <host-or-url> [--json]");
+      process.exit(2);
+    }
+    const report = await auditNetworkTarget(target);
+    if (args.includes("--json")) {
+      console.log(JSON.stringify(report, null, 2));
+    } else {
+      console.log("Schema Watch network posture check");
+      console.log("  Target:       " + report.target);
+      console.log("  DNS:          " + (report.addresses.length ? report.addresses.join(", ") : "no addresses resolved"));
+      console.log("  Risk score:   " + report.riskScore + "/100 (" + report.riskLevel.toUpperCase() + ")");
+      console.log("");
+      for (const finding of report.findings) {
+        console.log(finding.severity.toUpperCase().padEnd(8) + " " + finding.title);
+        console.log("         " + finding.description);
+        console.log("         Fix: " + finding.recommendation);
+      }
+      if (!report.findings.length) console.log("No issues were identified by these checks.");
+      console.log("\nThis checks DNS, TLS and HTTP response headers only; it is not a port scan or full network assessment.");
+    }
+    return;
+  }
+  console.error("Usage: schema-watch security <audit|network> ...");
+  process.exit(2);
 }
 
 function runInit(args: string[]): void {

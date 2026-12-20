@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Local AI application security audit.** The security audit command scans
+  source files for risky AI integration patterns involving prompt construction,
+  untrusted input, broad tool permissions, shell execution, sensitive logging,
+  embedded provider credentials and unsafe output handling. Findings include
+  evidence, line locations, confidence and remediation. Supports JSON and SARIF
+  output and configurable CI failure thresholds.
+- **Local network posture check.** The security network command performs DNS
+  resolution, TLS certificate inspection and HTTPS security-header checks
+  against an explicitly supplied, authorised host. It is read-only and does
+  not perform port scanning.
+- Both security commands are local-first and make no cloud calls. Static AI
+  findings are heuristic and do not establish exploitability or guarantee
+  security.
+
 ## 0.2.0 (2026-12-17)
 
 ### Added

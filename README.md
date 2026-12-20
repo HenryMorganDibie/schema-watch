@@ -152,6 +152,43 @@ repository in Cloud so the Cloud CI gate checks backend changes against it
 automatically. Details and limits: [CROSS_REPO.md](./docs/CROSS_REPO.md). Try it
 with `npm run demo:cross-repo`.
 
+## AI and infrastructure security (local preview)
+
+Schema Watch includes an experimental, local-first security toolkit alongside
+its API contract monitoring. It currently provides two deterministic checks:
+
+### Audit AI application source
+
+    npx schema-watch security audit .
+    npx schema-watch security audit ./apps/assistant --json
+    npx schema-watch security audit ./apps/assistant --sarif schema-watch-ai.sarif
+    npx schema-watch security audit . --fail-on medium
+
+The source audit looks for risky patterns around prompt construction, untrusted
+input, broad tool permissions, shell execution near model integrations,
+sensitive prompt/response logging, embedded provider credentials, and unsafe
+HTML handling of model output. Findings include file, line, evidence,
+confidence, severity and remediation guidance. SARIF output can be uploaded to
+GitHub Code Scanning.
+
+This is heuristic static analysis. It can produce false positives and miss
+issues; it does not execute prompts, prove exploitability, or certify an AI
+application as secure. It does not upload source code or call an AI provider.
+
+### Check an authorised network endpoint
+
+    npx schema-watch security network https://api.example.com
+    npx schema-watch security network api.example.com --json
+
+The network check resolves DNS, inspects the TLS certificate and checks common
+HTTPS response security headers. It performs a small number of read-only
+requests to the explicitly supplied host. Only assess systems you own or are
+authorised to test. It is not a port scanner, traffic analyser or continuous
+network monitor.
+
+Both commands run locally and need no account, hosted service or domain of
+your own. Their findings are separate from existing API contract snapshots.
+
 ## Extras for AI coding agents
 
 ### Give an AI chat the same context
