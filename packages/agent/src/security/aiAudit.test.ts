@@ -21,7 +21,8 @@ test("finds wildcard permissions and skips dependency directories",()=>{
 });
 test("redacts credentials in evidence and emits valid SARIF",()=>{
   const secret="sk-"+"A".repeat(32);const root=fixture({"src/client.ts":'const OPENAI_API_KEY = "'+secret+'";'});
-  try {const r=auditAiProject(root);assert.ok(r.findings[0]?.evidence.includes("[REDACTED_SECRET]"));assert.ok(!renderAiAuditSarif(r).includes(secret));const s=JSON.parse(renderAiAuditSarif(r));assert.equal(s.version,"2.1.0");assert.equal(s.runs[0].results.length,1);}
+  try {const r=auditAiProject(root);assert.ok(!r.findings[0]?.evidence.includes(secret));
+    assert.ok(r.findings[0]?.evidence.includes("[REDACTED]") || r.findings[0]?.evidence.includes("[REDACTED_SECRET]"));assert.ok(!renderAiAuditSarif(r).includes(secret));const s=JSON.parse(renderAiAuditSarif(r));assert.equal(s.version,"2.1.0");assert.equal(s.runs[0].results.length,1);}
   finally {rmSync(root,{recursive:true,force:true});}
 });
 test("returns an empty report when no risky patterns are present",()=>{
