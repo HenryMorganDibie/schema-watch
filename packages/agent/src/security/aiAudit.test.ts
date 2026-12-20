@@ -11,7 +11,7 @@ function fixture(files:Record<string,string>):string {
 }
 test("finds unsafe prompt interpolation and shell execution near an AI integration",()=>{
   const root=fixture({"src/assistant.ts":'import OpenAI from "openai";\nconst prompt = { role: "system", content: "Hello " + userInput };\nexec(modelOutput);'});
-  try {const r=auditAiProject(root);assert.ok(r.findings.some(f=>f.ruleId==="SW-AI-001"));assert.ok(r.findings.some(f=>f.ruleId==="SW-AI-002"));assert.equal(r.aiRelatedFiles,1);assert.equal(r.riskLevel,"medium");}
+  try {const r=auditAiProject(root);assert.ok(r.findings.some(f=>f.ruleId==="SW-AI-001"));assert.ok(r.findings.some(f=>f.ruleId==="SW-AI-002"));assert.equal(r.aiRelatedFiles,1);assert.equal(r.riskLevel,"critical");}
   finally {rmSync(root,{recursive:true,force:true});}
 });
 test("finds wildcard permissions and skips dependency directories",()=>{

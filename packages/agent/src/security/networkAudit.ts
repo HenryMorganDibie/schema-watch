@@ -67,6 +67,6 @@ export async function auditNetworkTarget(input:string,timeoutMs=5000):Promise<Ne
     else findings.push(...assessSecurityHeaders(response.headers,true));
   } else findings.push({ruleId:"SW-NET-010",severity:"high",title:"Target uses unencrypted HTTP",description:"The supplied target uses HTTP rather than HTTPS.",recommendation:"Serve the endpoint over HTTPS and redirect HTTP requests to HTTPS."});
   const weights={high:20,medium:10,low:4}; const riskScore=Math.min(100,findings.reduce((s,f)=>s+weights[f.severity],0));
-  const riskLevel=riskScore>=60?"high":riskScore>=25?"medium":riskScore>0?"low":"none";
+  const riskLevel=findings.some(f=>f.severity==="high")?"high":findings.some(f=>f.severity==="medium")?"medium":findings.length?"low":"none";
   return {target:url.origin,hostname,addresses,tls:tlsResult,...(httpStatus!==undefined?{httpStatus}:{}),findings,riskScore,riskLevel,generatedAt:new Date().toISOString()};
 }

@@ -86,7 +86,7 @@ export function auditAiProject(directory = "."): AiAuditReport {
   }
   const weights: Record<AiSeverity,number> = {critical:25,high:18,medium:10,low:4};
   const riskScore = Math.min(100,findings.reduce((sum,f)=>sum+weights[f.severity],0));
-  const riskLevel = riskScore>=75 ? "critical" : riskScore>=45 ? "high" : riskScore>=20 ? "medium" : riskScore>0 ? "low" : "none";
+  const riskLevel = findings.some(f=>f.severity==="critical") ? "critical" : findings.some(f=>f.severity==="high") || riskScore>=45 ? "high" : findings.some(f=>f.severity==="medium") || riskScore>=20 ? "medium" : riskScore>0 ? "low" : "none";
   const order: Record<AiSeverity,number> = {critical:0,high:1,medium:2,low:3};
   findings.sort((a,b)=>order[a.severity]-order[b.severity] || a.file.localeCompare(b.file) || a.line-b.line);
   return {target,scannedFiles:files.files.length,aiRelatedFiles,skippedLargeFiles:files.skippedLargeFiles,truncated:files.truncated,
