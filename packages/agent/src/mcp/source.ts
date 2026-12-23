@@ -1,4 +1,4 @@
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { normalizeTools, type McpToolInput } from "./toolSnapshot.js";
@@ -64,6 +64,22 @@ export function spawnMcpServer(commandLine: string): ChildProcessWithoutNullStre
   return process.platform === "win32"
     ? spawn(commandLine, [], { stdio: ["pipe", "pipe", "pipe"], shell: true, env: process.env })
     : spawn(argv[0], argv.slice(1), { stdio: ["pipe", "pipe", "pipe"], env: process.env });
+}
+
+/**
+ * Stops a server started by spawnMcpServer. On Windows the server runs under a
+ * shell, so killing the shell alone would leave the real server running with its
+ * pipes open; the whole process tree is stopped instead.
+ */
+export function killMcpServer(child: ChildProcessWithoutNullStreams): void {
+  if (process.platform === "win32" && child.pid !== undefined) {
+    spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+  } else {
+    child.kill();
+  }
+  child.stdin.destroy();
+  child.stdout.destroy();
+  child.stderr.destroy();
 }
 
 interface RpcMessage {
@@ -146,7 +162,7 @@ export async function loadToolsFromCommand(commandLine: string, options: LoadOpt
   } finally {
     clearTimeout(timer);
     child.stdin.end();
-    child.kill();
+    killMcpServer(child);
   }
 }
 

@@ -48,6 +48,7 @@ jobs:
   # likely to behave differently on Windows. This job runs its tests there.
   windows-mcp:
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -64,4 +65,5 @@ jobs:
       - name: MCP and structured-output tests
         working-directory: packages/agent
         shell: bash
+        timeout-minutes: 8
         run: npx tsx --test src/mcp/*.test.ts src/outputs/*.test.ts

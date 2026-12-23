@@ -1,6 +1,6 @@
 import { appendFileSync } from "node:fs";
 import type { Readable, Writable } from "node:stream";
-import { spawnMcpServer } from "./source.js";
+import { killMcpServer, spawnMcpServer } from "./source.js";
 import { scanText, severityRank, type McpSeverity } from "./poisoning.js";
 import { checkTools, type McpFinding } from "./toolDrift.js";
 import { buildSnapshot, normalizeTools, type McpToolInput, type McpToolSnapshot } from "./toolSnapshot.js";
@@ -208,7 +208,7 @@ export function runProxy(options: ProxyOptions): Promise<number> {
       buffer += chunk.toString();
       if (buffer.length > MAX_LINE) {
         log(`${label} sent a message over ${MAX_LINE} bytes; stopping.`);
-        child.kill();
+        killMcpServer(child);
         return;
       }
       let newline: number;
@@ -224,7 +224,7 @@ export function runProxy(options: ProxyOptions): Promise<number> {
 
   clientIn.on("end", () => {
     child.stdin.end();
-    setTimeout(() => child.kill(), 2000).unref();
+    setTimeout(() => killMcpServer(child), 2000).unref();
   });
 
   return new Promise<number>((resolve) => {
