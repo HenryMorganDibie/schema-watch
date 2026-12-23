@@ -21,6 +21,12 @@ import { writeContextFile, upsertFencedBlock } from "./context/write.js";
 import { firstRunNotice, hasDecided, linkInstallation, record, setTelemetryEnabled, telemetryEndpointConfigured, telemetryStatus } from "./telemetry/index.js";
 import { auditAiProject, renderAiAuditSarif } from "./security/aiAudit.js";
 import { auditNetworkTarget } from "./security/networkAudit.js";
+import { buildSnapshot, parseSnapshot, type McpToolSnapshot } from "./mcp/toolSnapshot.js";
+import { checkTools, failsAt, renderConsole as renderMcpConsole, renderSarif as renderMcpSarif } from "./mcp/toolDrift.js";
+import { loadToolsFromCommand, loadToolsFromFile, loadToolsFromUrl, type LoadedTools } from "./mcp/source.js";
+import { findToolReferences } from "./mcp/references.js";
+import type { McpSeverity } from "./mcp/poisoning.js";
+import { buildOutputSnapshot, checkOutputs, failsOutputs, loadSamples, parseOutputSnapshot, renderOutputsConsole, type LoadedSamples } from "./outputs/outputDrift.js";
 
 const CONTEXT_START_MARKER = "<!-- schema-watch-context:start -->";
 const CONTEXT_END_MARKER = "<!-- schema-watch-context:end -->";
@@ -64,6 +70,12 @@ switch (command) {
     break;
   case "security":
     await runSecurity(rest);
+    break;
+  case "mcp":
+    await runMcp(rest);
+    break;
+  case "outputs":
+    runOutputs(rest);
     break;
   case "telemetry":
     await runTelemetry(rest);
@@ -172,6 +184,24 @@ Usage:
       Locally audit AI application source for risky prompt, tool, logging and output patterns.
   schema-watch security network <host-or-url> [--json]
       Check DNS, TLS certificate and HTTPS security headers for an authorised host.
+  schema-watch mcp snapshot <source> [--out mcp.lock.json] [--name <server>]
+      Record the tools an MCP server offers (names, descriptions, input schemas, annotations).
+      Commit the file: it is the approved version to compare against.
+  schema-watch mcp check <source> [--baseline mcp.lock.json] [--repo <dir>]... [--json]
+                         [--sarif <file>] [--fail-on none|low|medium|high|critical]
+      Compare the server's current tools with the baseline and scan every description and
+      parameter text for wording that tries to steer the model. Without --baseline only the
+      wording scan runs. --repo lists where your code refers to changed or removed tools.
+      <source> is one of:
+        --command "<server command>"   start a local server over stdio (it runs as you)
+        --url <https://...>            a remote server over streamable HTTP (--header "K: V")
+        --file <tools.json>            a saved tools/list response
+      Default --fail-on is medium.
+  schema-watch outputs snapshot <name=path>... [--out outputs.lock.json]
+  schema-watch outputs check <name=path>... --baseline outputs.lock.json [--json]
+                             [--fail-on none|warning|breaking]
+      Compare the JSON shape of model output between two sets of samples (.json is one
+      sample, .jsonl is one per line, a directory is every file in it).
   schema-watch telemetry [status|enable|disable]
       Anonymous usage telemetry. OFF unless you turn it on.
       link --api-key <key>            Optionally count this machine and your CI
@@ -320,6 +350,157 @@ here until a request or response shape actually changes.
 `);
 
   process.on("SIGINT", () => process.exit(0));
+}
+
+async function loadMcpSource(args: string[]): Promise<LoadedTools> {
+  const name = flagValue(args, "--name");
+  const timeoutMs = flagValue(args, "--timeout") ? Number(flagValue(args, "--timeout")) : undefined;
+  if (timeoutMs !== undefined && (!Number.isFinite(timeoutMs) || timeoutMs <= 0)) {
+    console.error("--timeout must be a positive number of milliseconds.");
+    process.exit(2);
+  }
+  const file = flagValue(args, "--file");
+  const command = flagValue(args, "--command");
+  const url = flagValue(args, "--url");
+  const given = [file, command, url].filter((value) => value !== undefined).length;
+  if (given !== 1) {
+    console.error('Give exactly one source: --command "<server command>", --url <https://...> or --file <tools.json>.');
+    process.exit(2);
+  }
+  if (file) return loadToolsFromFile(file, { name });
+  if (command) return loadToolsFromCommand(command, { name, timeoutMs });
+  const headers: Record<string, string> = {};
+  for (const header of flagValues(args, "--header")) {
+    const colon = header.indexOf(":");
+    if (colon <= 0) {
+      console.error('--header must look like "Name: value".');
+      process.exit(2);
+    }
+    headers[header.slice(0, colon).trim()] = header.slice(colon + 1).trim();
+  }
+  return loadToolsFromUrl(url!, { name, timeoutMs, headers });
+}
+
+async function runMcp(args: string[]): Promise<void> {
+  const subcommand = args[0];
+  if (subcommand !== "snapshot" && subcommand !== "check") {
+    console.error("Usage: schema-watch mcp <snapshot|check> ...  (see --help)");
+    process.exit(2);
+  }
+  let loaded: LoadedTools;
+  try {
+    loaded = await loadMcpSource(args);
+  } catch (error) {
+    console.error((error as Error).message);
+    process.exit(2);
+  }
+  const current: McpToolSnapshot = buildSnapshot(loaded.server, loaded.tools);
+
+  if (subcommand === "snapshot") {
+    const out = flagValue(args, "--out") ?? "mcp.lock.json";
+    writeFileSync(out, JSON.stringify(current, null, 2) + "\n");
+    console.log(`Recorded ${current.tools.length} tool(s) from "${current.server}" in ${out}.`);
+    console.log("Review it, then commit it. Re-run this command to approve a change.");
+    return;
+  }
+
+  const baselinePath = flagValue(args, "--baseline");
+  let baseline: McpToolSnapshot | null = null;
+  if (baselinePath) {
+    try {
+      baseline = parseSnapshot(readFileSync(baselinePath, "utf8"));
+    } catch (error) {
+      console.error(`Could not use baseline ${baselinePath}: ${(error as Error).message}`);
+      process.exit(2);
+    }
+  }
+  const failOn = flagValue(args, "--fail-on") ?? "medium";
+  if (!["none", "low", "medium", "high", "critical"].includes(failOn)) {
+    console.error("--fail-on must be none, low, medium, high or critical.");
+    process.exit(2);
+  }
+
+  const report = checkTools(baseline, current);
+  const touched = [...new Set(report.findings.filter((f) => f.tool && f.category === "drift" && !f.acknowledged).map((f) => f.tool as string))];
+  for (const repo of flagValues(args, "--repo")) {
+    if (touched.length === 0) break;
+    try {
+      const found = findToolReferences(repo, touched);
+      report.references.push(...found.references);
+      if (found.truncated) report.notes.push(`${repo}: only the first files were searched.`);
+      if (found.skippedAmbiguous.length) report.notes.push(`Skipped very short tool names: ${found.skippedAmbiguous.join(", ")}.`);
+    } catch (error) {
+      console.error(`Could not search ${repo}: ${(error as Error).message}`);
+      process.exit(2);
+    }
+  }
+
+  const sarifPath = flagValue(args, "--sarif");
+  if (sarifPath) writeFileSync(sarifPath, renderMcpSarif(report, baselinePath ?? "mcp.lock.json") + "\n");
+  console.log(args.includes("--json") ? JSON.stringify(report, null, 2) : renderMcpConsole(report));
+  if (failsAt(report, failOn as McpSeverity | "none")) process.exitCode = 1;
+}
+
+function runOutputs(args: string[]): void {
+  const subcommand = args[0];
+  if (subcommand !== "snapshot" && subcommand !== "check") {
+    console.error("Usage: schema-watch outputs <snapshot|check> <name=path>... (see --help)");
+    process.exit(2);
+  }
+  const valueFlags = new Set(["--out", "--baseline", "--fail-on"]);
+  const specs: string[] = [];
+  for (let i = 1; i < args.length; i++) {
+    if (valueFlags.has(args[i]!)) i++;
+    else if (!args[i]!.startsWith("--")) specs.push(args[i]!);
+  }
+  if (specs.length === 0) {
+    console.error("Give at least one name=path, for example: ticket=samples/ticket.jsonl");
+    process.exit(2);
+  }
+  const groups: Record<string, LoadedSamples> = {};
+  for (const spec of specs) {
+    const eq = spec.indexOf("=");
+    if (eq <= 0 || eq === spec.length - 1) {
+      console.error(`"${spec}" is not name=path.`);
+      process.exit(2);
+    }
+    try {
+      groups[spec.slice(0, eq)] = loadSamples(spec.slice(eq + 1));
+    } catch (error) {
+      console.error((error as Error).message);
+      process.exit(2);
+    }
+  }
+  const current = buildOutputSnapshot(groups);
+
+  if (subcommand === "snapshot") {
+    const out = flagValue(args, "--out") ?? "outputs.lock.json";
+    writeFileSync(out, JSON.stringify(current, null, 2) + "\n");
+    for (const entry of current.outputs) console.log(`${entry.name}: ${entry.samples} sample(s)` + (entry.invalid ? `, ${entry.invalid} not valid JSON` : ""));
+    console.log(`Written to ${out}.`);
+    return;
+  }
+
+  const baselinePath = flagValue(args, "--baseline");
+  if (!baselinePath) {
+    console.error("outputs check needs --baseline <file>.");
+    process.exit(2);
+  }
+  let baseline;
+  try {
+    baseline = parseOutputSnapshot(readFileSync(baselinePath, "utf8"));
+  } catch (error) {
+    console.error(`Could not use baseline ${baselinePath}: ${(error as Error).message}`);
+    process.exit(2);
+  }
+  const failOn = flagValue(args, "--fail-on") ?? "breaking";
+  if (!["none", "warning", "breaking"].includes(failOn)) {
+    console.error("--fail-on must be none, warning or breaking.");
+    process.exit(2);
+  }
+  const report = checkOutputs(baseline, current);
+  console.log(args.includes("--json") ? JSON.stringify(report, null, 2) : renderOutputsConsole(report));
+  if (failsOutputs(report, failOn as "none" | "warning" | "breaking")) process.exitCode = 1;
 }
 
 function flagValue(args: string[], flag: string): string | undefined {
