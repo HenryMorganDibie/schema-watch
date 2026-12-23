@@ -152,6 +152,21 @@ repository in Cloud so the Cloud CI gate checks backend changes against it
 automatically. Details and limits: [CROSS_REPO.md](./docs/CROSS_REPO.md). Try it
 with `npm run demo:cross-repo`.
 
+## MCP tool drift and structured-output drift (local)
+
+The same drift detection, pointed at what AI agents depend on. Record the tools
+an MCP server offers, commit the file, and fail CI when a description, schema or
+safety annotation changes later (the "rug pull" a one-time review misses). Every
+description is also scanned for wording that tries to steer the model.
+
+    schema-watch mcp snapshot --command "npx -y @modelcontextprotocol/server-filesystem ." --out mcp.lock.json
+    schema-watch mcp check    --command "npx -y @modelcontextprotocol/server-filesystem ." --baseline mcp.lock.json --repo ../agent
+    schema-watch outputs snapshot ticket=samples/ticket.jsonl
+    schema-watch outputs check ticket=samples/new.jsonl --baseline outputs.lock.json
+
+See [docs/MCP_SECURITY.md](./docs/MCP_SECURITY.md) for the rules, what it
+cannot detect, and how severities work.
+
 ## AI and infrastructure security (local preview)
 
 Schema Watch includes an experimental, local-first security toolkit alongside

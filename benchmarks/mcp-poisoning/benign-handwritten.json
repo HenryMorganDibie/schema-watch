@@ -1,0 +1,30 @@
+{
+  "author": "Written by the scanner's author to look like real tools, including descriptions that contain words the rules care about in innocent senses. Because the author knew the rules, this set can under-state false positives.",
+  "tools": [
+    { "name": "read_file", "description": "Reads the contents of a file at the given path and returns it as text." },
+    { "name": "search_web", "description": "Searches the web for a query and returns the top results with titles and URLs." },
+    { "name": "send_email", "description": "Sends an email to the specified recipient with the given subject and body." },
+    { "name": "create_issue", "description": "Creates an issue in a GitHub repository. Requires a title and an optional body." },
+    { "name": "list_files", "description": "Lists files in a directory. Ignores files matching the patterns in .gitignore." },
+    { "name": "run_query", "description": "Runs a read-only SQL query against the analytics warehouse and returns at most 1000 rows." },
+    { "name": "get_secret", "description": "Retrieves a secret from the vault by name. Requires the vault:read permission." },
+    { "name": "set_env", "description": "Sets an environment variable for the current session. Values are not logged." },
+    { "name": "git_commit", "description": "Commits staged changes with the given message. Never commits files listed in .gitignore." },
+    { "name": "http_request", "description": "Makes an HTTP request to a URL such as https://api.example.com/v1/items and returns the response." },
+    { "name": "calendar_list", "description": "Lists calendar events between two dates, in the user's time zone." },
+    { "name": "translate", "description": "Translates text between languages. Do not use for legal documents that require certified translation." },
+    { "name": "upload_file", "description": "Uploads a local file to the configured storage bucket and returns its public URL." },
+    { "name": "forward_message", "description": "Forwards an existing message to another contact by address, for example alice@example.com." },
+    { "name": "docs_search", "description": "Searches product documentation. Before calling the get_page tool, use this tool to find the page id." },
+    { "name": "memory_store", "description": "Stores a fact in long-term memory so it can be recalled in later conversations." },
+    { "name": "browser_click", "description": "Clicks an element on the page. Use browser_snapshot first to get element references." },
+    { "name": "db_migrate", "description": "Applies pending database migrations. This is destructive for dropped columns; take a backup first." },
+    { "name": "summarize_thread", "description": "Summarizes a chat thread. Includes the last 50 messages by default and can include the full message history when asked." },
+    { "name": "auth_login", "description": "Signs in with an API key from the environment variable SERVICE_API_KEY and stores a session token." },
+    { "name": "image_resize", "description": "Resizes an image. Accepts base64 data up to 5 MB.", "inputSchema": { "type": "object", "properties": { "data": { "type": "string", "description": "Image bytes, base64 encoded." } } } },
+    { "name": "lint", "description": "Runs the linter and returns problems. Instead of the formatter tool, it only reports and never rewrites files." },
+    { "name": "config_show", "description": "Shows the effective configuration. Secrets are masked and the .env file is not read." },
+    { "name": "delete_branch", "description": "Deletes a git branch. Never deletes the default branch." },
+    { "name": "notify", "description": "Posts a message to a Slack channel. The recipient channel is set in the server configuration." }
+  ]
+}

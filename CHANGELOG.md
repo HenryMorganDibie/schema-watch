@@ -3,6 +3,29 @@
 ## Unreleased
 
 ### Added
+- **MCP tool drift.** `schema-watch mcp snapshot` records the tools an MCP
+  server offers (over stdio, streamable HTTP, or from a saved file) and
+  `schema-watch mcp check` compares the server against that baseline: tools
+  added or removed, description and parameter-text changes with the changed
+  text shown, input-schema changes, weakened safety annotations and duplicate
+  names. Every description, title and parameter text is also scanned for
+  wording that tries to steer the model (instruction overrides, concealment,
+  sensitive-file and exfiltration wording, invisible characters). `--repo`
+  lists where your code refers to a changed tool. Console, JSON and SARIF
+  output. Heuristic: see docs/MCP_SECURITY.md for what it cannot detect.
+- **MCP proxy.** `schema-watch mcp proxy` runs a stdio MCP server behind a
+  checking proxy. Each tools/list the client receives, including one that
+  changes mid-session, is checked against the baseline. In block mode a failing
+  or unapproved tool is hidden from the agent and calls to it are refused before
+  they reach the server. Tool results are scanned for steering wording
+  (`--block-results` withholds high-severity ones). JSONL audit log with no call
+  arguments.
+- **Measured benchmark** for the wording scan in `benchmarks/mcp-poisoning`,
+  with the corpus author and its limits stated. Property names are now read as
+  words, and two noisy rules were narrowed.
+- **Structured-output drift.** `schema-watch outputs snapshot` and `check`
+  compare the JSON shape of model output between two sets of samples with the
+  existing diff engine, and flag a rising share of unparseable output.
 - **Local AI application security audit.** The security audit command scans
   source files for risky AI integration patterns involving prompt construction,
   untrusted input, broad tool permissions, shell execution, sensitive logging,
