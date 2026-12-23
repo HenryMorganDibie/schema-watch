@@ -19,7 +19,8 @@
     "db:generate": "npm run db:generate --workspace packages/server",
     "dev:web": "npm run dev --workspace packages/web",
     "build:web": "npm run build --workspace packages/core && npm run build --workspace packages/web",
-    "build:server": "npm run build --workspace packages/core && npm run db:generate --workspace packages/server && npm run build --workspace packages/server"
+    "build:server": "npm run build --workspace packages/core && npm run db:generate --workspace packages/server && npm run build --workspace packages/server",
+    "demo:rename": "npm run build --workspace packages/core && npm run build --workspace packages/agent && node examples/cross-repo/run-rename-demo.mjs"
   },
   "devDependencies": {
     "typescript": "^5.6.3",
