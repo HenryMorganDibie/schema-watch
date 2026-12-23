@@ -25,6 +25,7 @@ import { buildSnapshot, parseSnapshot, type McpToolSnapshot } from "./mcp/toolSn
 import { checkTools, failsAt, renderConsole as renderMcpConsole, renderSarif as renderMcpSarif } from "./mcp/toolDrift.js";
 import { loadToolsFromCommand, loadToolsFromFile, loadToolsFromUrl, type LoadedTools } from "./mcp/source.js";
 import { findToolReferences } from "./mcp/references.js";
+import { runProxy } from "./mcp/proxy.js";
 import type { McpSeverity } from "./mcp/poisoning.js";
 import { buildOutputSnapshot, checkOutputs, failsOutputs, loadSamples, parseOutputSnapshot, renderOutputsConsole, type LoadedSamples } from "./outputs/outputDrift.js";
 
@@ -197,6 +198,13 @@ Usage:
         --url <https://...>            a remote server over streamable HTTP (--header "K: V")
         --file <tools.json>            a saved tools/list response
       Default --fail-on is medium.
+  schema-watch mcp proxy --command "<server command>" --baseline mcp.lock.json
+                         [--mode warn|block] [--fail-on medium] [--audit-log file] [--block-results]
+      Run the real server behind a checking proxy, in place of the server in your MCP client's
+      config. Every tools/list the client receives is checked against the baseline, including
+      one that changes mid-session. In block mode a failing or unapproved tool is hidden from
+      the agent and calls to it are refused before they reach the server. Results are scanned
+      for steering wording (--block-results withholds high-severity ones). stdio only.
   schema-watch outputs snapshot <name=path>... [--out outputs.lock.json]
   schema-watch outputs check <name=path>... --baseline outputs.lock.json [--json]
                              [--fail-on none|warning|breaking]
@@ -383,9 +391,44 @@ async function loadMcpSource(args: string[]): Promise<LoadedTools> {
 
 async function runMcp(args: string[]): Promise<void> {
   const subcommand = args[0];
-  if (subcommand !== "snapshot" && subcommand !== "check") {
-    console.error("Usage: schema-watch mcp <snapshot|check> ...  (see --help)");
+  if (subcommand !== "snapshot" && subcommand !== "check" && subcommand !== "proxy") {
+    console.error("Usage: schema-watch mcp <snapshot|check|proxy> ...  (see --help)");
     process.exit(2);
+  }
+  if (subcommand === "proxy") {
+    // stdout belongs to the MCP protocol here, so everything else goes to stderr.
+    const command = flagValue(args, "--command");
+    const baselineFile = flagValue(args, "--baseline");
+    const mode = flagValue(args, "--mode") ?? "warn";
+    const failOn = flagValue(args, "--fail-on") ?? "medium";
+    if (!command || !baselineFile) {
+      console.error('mcp proxy needs --command "<server command>" and --baseline <mcp.lock.json>.');
+      process.exit(2);
+    }
+    if (mode !== "warn" && mode !== "block") {
+      console.error("--mode must be warn or block.");
+      process.exit(2);
+    }
+    if (!["low", "medium", "high", "critical"].includes(failOn)) {
+      console.error("--fail-on must be low, medium, high or critical.");
+      process.exit(2);
+    }
+    let proxyBaseline: McpToolSnapshot;
+    try {
+      proxyBaseline = parseSnapshot(readFileSync(baselineFile, "utf8"));
+    } catch (error) {
+      console.error(`Could not use baseline ${baselineFile}: ${(error as Error).message}`);
+      process.exit(2);
+    }
+    process.exitCode = await runProxy({
+      commandLine: command,
+      baseline: proxyBaseline,
+      mode,
+      failOn: failOn as McpSeverity,
+      auditLog: flagValue(args, "--audit-log"),
+      blockResults: args.includes("--block-results"),
+    });
+    return;
   }
   let loaded: LoadedTools;
   try {

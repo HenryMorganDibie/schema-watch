@@ -43,3 +43,25 @@ jobs:
 
       - name: Test MCP handoff
         run: npm test --workspace packages/mcp
+
+  # The MCP code starts server processes and parses paths, so it is the part most
+  # likely to behave differently on Windows. This job runs its tests there.
+  windows-mcp:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --workspace packages/core --workspace packages/agent --include-workspace-root
+
+      - name: Build core and agent
+        run: npm run build --workspace packages/core && npm run build --workspace packages/agent
+
+      - name: MCP and structured-output tests
+        working-directory: packages/agent
+        shell: bash
+        run: npx tsx --test src/mcp/*.test.ts src/outputs/*.test.ts

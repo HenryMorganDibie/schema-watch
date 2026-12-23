@@ -21,7 +21,7 @@
     "bundle": "node scripts/bundle-dashboard.mjs",
     "prepack": "npm run build && npm run bundle",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test src/ci/compare.test.ts src/context/brief.test.ts src/telemetry/telemetry.test.ts src/config.test.ts src/security/aiAudit.test.ts src/security/networkAudit.test.ts src/impact/indexRepo.test.ts src/ci/impact.test.ts src/ci/cloudResult.test.ts src/impact/upload.test.ts src/mcp/toolDrift.test.ts src/mcp/source.test.ts src/mcp/cli.e2e.test.ts src/outputs/outputDrift.test.ts"
+    "test": "tsx --test src/ci/compare.test.ts src/context/brief.test.ts src/telemetry/telemetry.test.ts src/config.test.ts src/security/aiAudit.test.ts src/security/networkAudit.test.ts src/impact/indexRepo.test.ts src/ci/impact.test.ts src/ci/cloudResult.test.ts src/impact/upload.test.ts src/mcp/toolDrift.test.ts src/mcp/source.test.ts src/mcp/proxy.test.ts src/mcp/cli.e2e.test.ts src/outputs/outputDrift.test.ts"
   },
   "dependencies": {
     "@schema-watch/core": "^0.2.0",

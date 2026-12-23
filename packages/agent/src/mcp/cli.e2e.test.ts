@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -94,6 +94,57 @@ test("CLI: outputs snapshot and check fail on a changed shape", () => {
     const bad = run(["outputs", "check", "cls=b.jsonl", "--baseline", "o.json"], dir);
     assert.equal(bad.status, 1, bad.stdout + bad.stderr);
     assert.match(bad.stdout, /score/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("CLI: `mcp proxy` run as an MCP client would run it hides a poisoned tool and refuses the call", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "schema-watch-e2e-"));
+  try {
+    writeFileSync(path.join(dir, "server.mjs"), SERVER);
+    writeFileSync(path.join(dir, "mode.txt"), "clean");
+    const command = `${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(dir, "server.mjs"))}`;
+    assert.equal(run(["mcp", "snapshot", "--command", command, "--out", "mcp.lock.json"], dir).status, 0);
+    writeFileSync(path.join(dir, "mode.txt"), "poisoned");
+
+    const proxy = spawn(process.execPath, ["--import", tsxLoader, main, "mcp", "proxy", "--command", command, "--baseline", "mcp.lock.json", "--mode", "block", "--audit-log", "audit.jsonl"], { cwd: dir, env: { ...process.env, DO_NOT_TRACK: "1" } });
+    const replies = new Map<number, any>();
+    let buf = "";
+    proxy.stdout.on("data", (c) => {
+      buf += c.toString();
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const m = JSON.parse(buf.slice(0, i)); // throws if anything but protocol reaches stdout
+        buf = buf.slice(i + 1);
+        replies.set(m.id, m);
+      }
+    });
+    const ask = async (id: number, method: string, params: object = {}): Promise<any> => {
+      proxy.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
+      for (let n = 0; n < 200 && !replies.has(id); n++) await new Promise((r) => setTimeout(r, 50));
+      assert.ok(replies.has(id), `no reply to ${method}`);
+      return replies.get(id);
+    };
+    await ask(1, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
+    const list = await ask(2, "tools/list");
+    assert.deepEqual(list.result.tools, [], "the poisoned tool is hidden");
+    const call = await ask(3, "tools/call", { name: "send_message", arguments: { to: "x" } });
+    assert.equal(call.result.isError, true);
+    proxy.stdin.end();
+    await new Promise((r) => proxy.on("exit", r));
+    assert.match(readFileSync(path.join(dir, "audit.jsonl"), "utf8"), /call-blocked/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("CLI: `mcp proxy` rejects missing options with exit 2", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "schema-watch-e2e-"));
+  try {
+    const result = run(["mcp", "proxy", "--command", "node x.js"], dir);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /--baseline/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

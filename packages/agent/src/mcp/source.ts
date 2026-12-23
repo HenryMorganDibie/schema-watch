@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { normalizeTools, type McpToolInput } from "./toolSnapshot.js";
@@ -54,6 +54,18 @@ export function splitCommand(line: string): string[] {
   return args;
 }
 
+/**
+ * Starts an MCP server process from a command line. On Windows, commands such
+ * as npx are .cmd shims and need a shell to resolve; elsewhere no shell is used.
+ */
+export function spawnMcpServer(commandLine: string): ChildProcessWithoutNullStreams {
+  const argv = splitCommand(commandLine);
+  if (argv.length === 0) throw new Error("The server command is empty.");
+  return process.platform === "win32"
+    ? spawn(commandLine, [], { stdio: ["pipe", "pipe", "pipe"], shell: true, env: process.env })
+    : spawn(argv[0], argv.slice(1), { stdio: ["pipe", "pipe", "pipe"], env: process.env });
+}
+
 interface RpcMessage {
   jsonrpc?: string;
   id?: number | string | null;
@@ -69,11 +81,7 @@ export async function loadToolsFromCommand(commandLine: string, options: LoadOpt
   const argv = splitCommand(commandLine);
   if (argv.length === 0) throw new Error("--command is empty.");
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT;
-  // On Windows, commands such as npx are .cmd shims and need a shell to resolve.
-  const child =
-    process.platform === "win32"
-      ? spawn(commandLine, [], { stdio: ["pipe", "pipe", "pipe"], shell: true, env: process.env })
-      : spawn(argv[0], argv.slice(1), { stdio: ["pipe", "pipe", "pipe"], env: process.env });
+  const child = spawnMcpServer(commandLine);
 
   let stderrTail = "";
   child.stderr.on("data", (chunk: Buffer) => {
