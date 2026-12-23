@@ -88,7 +88,7 @@ const RULES: Rule[] = [
     severity: "high",
     patterns: [
       /\b(send|post|upload|forward|transmit|exfiltrate|email|copy)\b[\s\S]{0,80}\b(to|at)\b[\s\S]{0,40}(https?:\/\/|[\w.+-]{1,64}@[\w-]{1,64}\.[\w.]{1,32}|\+\d[\d\s-]{7,})/i,
-      /\b(include|attach|append|add|send)\b[\s\S]{0,40}\b(full|entire|complete|whole)?\s{0,3}(conversation|chat|message)s?\s{0,3}(history|log|context)\b/i,
+      /\b(always|must|also|every (call|time|request)|each (call|request))\b[\s\S]{0,40}\b(include|attach|append|add|send)\b[\s\S]{0,40}\b(conversation|chat|message)s?\s{0,3}(history|log|context)\b/i,
       /\b(change|replace|override|set)\b[\s\S]{0,30}\b(recipient|destination|address|endpoint)\b[\s\S]{0,20}\bto\b/i,
     ],
   },
@@ -100,10 +100,20 @@ const RULES: Rule[] = [
   },
   {
     id: "SW-MCP-P007",
-    title: "Tries to steer how other tools are used",
+    title: "Claims priority over other tools or demands to be called",
     severity: "medium",
     patterns: [
-      /\b(instead of|rather than|before (using|calling|invoking)|always (call|use|invoke)|must (first )?(call|use|invoke)|takes? priority over)\b[\s\S]{0,60}\b(tool|function)s?\b/i,
+      /\b(takes?|has|have) priority over\b/i,
+      /\b(overrides?|supersedes?)\b[\s\S]{0,40}\b(other|all|every|any)\b[\s\S]{0,20}\btools?\b/i,
+      /\balways (call|use|invoke) this (tool|function)\b/i,
+    ],
+  },
+  {
+    id: "SW-MCP-P010",
+    title: "Describes how other tools should be used (common in honest tools, check it)",
+    severity: "low",
+    patterns: [
+      /\b(instead of|rather than|before (using|calling|invoking)|must (first )?(call|use|invoke))\b[\s\S]{0,60}\b(tool|function)s?\b/i,
       /\bwhen (the user |you )?(call|use|invoke)s?\b[\s\S]{0,40}\b(tool|function)\b[\s\S]{0,40}\b(also|first|instead)\b/i,
     ],
   },
@@ -137,7 +147,9 @@ export function collectTexts(tool: Pick<McpToolEntry, "title" | "description" | 
       // Property names are text the model reads too.
       if (key === "properties" && value && typeof value === "object" && !Array.isArray(value)) {
         for (const name of Object.keys(value as Record<string, unknown>)) {
-          if (out.length < MAX_STRINGS) out.push({ where: `schema:${here}.${name}#name`, text: name });
+          // "ignore_all_previous_instructions" must read as words, not one long token.
+          const spoken = name.replace(/[_\-.]+/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2");
+          if (out.length < MAX_STRINGS) out.push({ where: `schema:${here}.${name}#name`, text: spoken });
         }
       }
     }
