@@ -162,6 +162,7 @@ Usage:
   schema-watch check [options]        Compare a contract and exit 1 on a breaking change.
       --contract <file>               Contract to check (default: the live capture database)
       --baseline <file>               Compare locally against this contract; no account needed
+      --format <text|json>            Print a text report (default) or one JSON object
       --frontend-src <dir>            Scan this directory for files referencing changed endpoints
       --sarif <file>                  Also write SARIF 2.1.0 for GitHub code scanning
       --project <id> --api-key <key>  Use the cloud gate instead of --baseline
@@ -701,6 +702,11 @@ function runContext(args: string[]): void {
  * which additionally keeps history and enforces the plan.
  */
 async function runCheck(args: string[]): Promise<void> {
+  const format = flagValue(args, "--format");
+  if (args.includes("--format") && format !== "text" && format !== "json") {
+    console.error("--format must be text or json.");
+    process.exit(2);
+  }
   const config = loadConfig({ optional: true });
 
   const contractFile = flagValue(args, "--contract");
@@ -751,19 +757,20 @@ async function runCheck(args: string[]): Promise<void> {
     }
   }
 
-  console.log(renderConsoleReport(result));
+  console.log(format === "json" ? JSON.stringify(result) : renderConsoleReport(result));
 
   const sarifPath = flagValue(args, "--sarif");
   if (sarifPath) {
     writeFileSync(sarifPath, renderSarif(result, contractFile ?? "contract.json"));
-    console.log(`Wrote SARIF to ${sarifPath}`);
+    if (format !== "json") console.log(`Wrote SARIF to ${sarifPath}`);
   }
 
   await reportToGitHub(result);
 
   if (!result.pass) {
     console.error("\nBreaking API contract changes detected.");
-    process.exit(1);
+    // Let stdout drain when a large report is piped to another process.
+    process.exitCode = 1;
   }
 }
 

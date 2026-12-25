@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { inferSchema } from "@schema-watch/core";
 import { compareContracts } from "./compare.js";
 import { renderMarkdownReport, COMMENT_MARKER } from "./format.js";
@@ -76,6 +81,31 @@ test("affected files are attached from the finder", () => {
 
   const result = compareContracts(before, after, () => ["src/UserCard.tsx"]);
   assert.deepEqual(result.findings[0]!.affectedFiles, ["src/UserCard.tsx"]);
+});
+
+test("check --format json prints one comparison and preserves the gate's exit code", (t) => {
+  const cwd = mkdtempSync(path.join(tmpdir(), "schema-watch-check-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const main = fileURLToPath(new URL("../main.ts", import.meta.url));
+  const check = (contract: string, ...args: string[]) =>
+    spawnSync(process.execPath, [
+      "--import", import.meta.resolve("tsx"), main, "check",
+      "--baseline", "base.json", "--contract", contract, "--format", "json", ...args,
+    ], { cwd, encoding: "utf8", env: { ...process.env, DO_NOT_TRACK: "1", GITHUB_REPOSITORY: "" } });
+  writeFileSync(path.join(cwd, "base.json"), JSON.stringify([entry("/users", { id: 1 })]));
+  writeFileSync(path.join(cwd, "current.json"), JSON.stringify([entry("/users", { id: "x" }), entry("/teams", {})]));
+
+  const clean = check("base.json");
+  assert.equal(clean.status, 0, clean.stderr);
+  assert.deepEqual(JSON.parse(clean.stdout), { pass: true, findings: [], newEndpoints: [] });
+
+  const run = check("current.json", "--sarif", "report.sarif");
+  assert.equal(run.status, 1, run.stderr);
+  const report = JSON.parse(run.stdout);
+  assert.equal(report.pass, false);
+  assert.equal(report.findings[0].severity, "BREAKING");
+  assert.deepEqual(report.newEndpoints, ["GET /teams"]);
+  assert.ok(existsSync(path.join(cwd, "report.sarif")));
 });
 
 test("markdown report carries the marker so reruns update one comment", () => {

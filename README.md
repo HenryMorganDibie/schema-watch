@@ -111,6 +111,8 @@ npx schema-watch export --out contract.json
 npx schema-watch check   --contract contract.json   --baseline .schema-watch/baseline.json   --frontend-src src   --sarif schema-watch.sarif     # exits 1 on a breaking change
 ```
 
+Add `--format json` to `schema-watch check` to print one object with `pass`, `findings` and `newEndpoints`. A breaking change still exits with status 1. You can also use `--sarif` to write the separate SARIF file.
+
 Copy [`examples/github-action/schema-watch.yml`](./examples/github-action/schema-watch.yml)
 into `.github/workflows/` and it will:
 
